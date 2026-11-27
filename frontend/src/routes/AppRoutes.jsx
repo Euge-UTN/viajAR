@@ -22,13 +22,21 @@ function RutaPrivada({ usuario, cargandoSesion, children }) {
 function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
   return (
     <Routes>
+      {/* LANDING PAGE */}
       <Route
         path="/"
-        element={cargandoSesion ? (
-          <p className="text-center">Verificando sesión...</p>
-        ) : usuario ? <Home /> : <LandingPage />}
+        element={
+          cargandoSesion ? (
+            <p className="text-center">Verificando sesión...</p>
+          ) : usuario ? (
+            <Navigate to="/home" replace />
+          ) : (
+            <LandingPage />
+          )
+        }
       />
 
+      {/* LOGIN */}
       <Route
         path="/login"
         element={
@@ -42,6 +50,7 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
+      {/* REGISTRO */}
       <Route
         path="/registro"
         element={
@@ -55,15 +64,19 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
+      {/* HOME: ACCESIBLE CON O SIN SESIÓN */}
       <Route
         path="/home"
         element={
-          <RutaPrivada usuario={usuario} cargandoSesion={cargandoSesion}>
+          cargandoSesion ? (
+            <p className="text-center">Verificando sesión...</p>
+          ) : (
             <Home />
-          </RutaPrivada>
+          )
         }
       />
 
+      {/* DETALLE DE LUGAR */}
       <Route
         path="/detalle-lugar"
         element={
@@ -73,15 +86,19 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
+      {/* CLIMA */}
       <Route
         path="/clima"
         element={
-          <RutaPrivada usuario={usuario} cargandoSesion={cargandoSesion}>
+          cargandoSesion ? (
+            <p className="text-center">Verificando sesión...</p>
+          ) : (
             <Clima />
-          </RutaPrivada>
+          )
         }
       />
 
+      {/* MIS VIAJES */}
       <Route
         path="/mis-viajes"
         element={
@@ -100,6 +117,7 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
+      {/* FAVORITOS */}
       <Route
         path="/favoritos"
         element={
@@ -109,6 +127,7 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
+      {/* PERFIL */}
       <Route
         path="/perfil"
         element={
@@ -118,12 +137,15 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
+      {/* DESTINO */}
       <Route
         path="/destino/:id"
         element={
-          <RutaPrivada usuario={usuario} cargandoSesion={cargandoSesion}>
+          cargandoSesion ? (
+            <p className="text-center">Verificando sesión...</p>
+          ) : (
             <DetalleLugar />
-          </RutaPrivada>
+          )
         }
       />
     </Routes>
@@ -131,4 +153,5 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
 }
 
 export default AppRoutes;
+
 

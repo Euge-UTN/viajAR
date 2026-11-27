@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 
+const verificarToken = require('../middlewares/authMiddleware');
+
 const {
     crearResena,
     obtenerResenasPorLugar,
@@ -8,16 +10,12 @@ const {
     eliminarResena
 } = require('../controllers/resenaController');
 
-// CONSULTAR LAS RESEÑAS DEL USUARIO
-router.get('/', obtenerResenas);
+router.get('/', verificarToken, obtenerResenas);
 
-// CONSULTAR LAS RESEÑAS DE UN LUGAR
 router.get('/lugar/:idLugar', obtenerResenasPorLugar);
 
-// PUBLICAR UNA RESEÑA
-router.post('/:idLugar', crearResena);
+router.post('/:idLugar', verificarToken, crearResena);
 
-// ELIMINAR UNA RESEÑA
-router.delete('/:idResena', eliminarResena);
+router.delete('/:idResena', verificarToken, eliminarResena);
 
 module.exports = router;

@@ -4,6 +4,7 @@ const router = express.Router();
 const {
     obtenerViajes,
     obtenerViajePorId,
+    buscarDestinosViaje,
     crearViaje,
     actualizarViaje,
     eliminarViaje
@@ -11,6 +12,9 @@ const {
 
 // Consultar todos los viajes del usuario
 router.get('/', obtenerViajes);
+
+// Buscar destinos para un viaje
+router.get('/buscar-destinos', buscarDestinosViaje);
 
 // Consultar un viaje por ID
 router.get('/:id', obtenerViajePorId);

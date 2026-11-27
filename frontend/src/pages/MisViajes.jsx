@@ -5,91 +5,59 @@ import FormViajeModal from '../components/FormViajeModal';
 export default function MisViajes() {
   const navigate = useNavigate();
 
-  const [viajes, setViajes] = useState(() => {
-  const viajesGuardados = localStorage.getItem('viajes');
-  
-
-  if (viajesGuardados) {
-    return JSON.parse(viajesGuardados);
-  }
-
-  return [
-    {
-      id: 1,
-      titulo: 'Aventura en la Patagonia',
-      destino: 'San Carlos de Bariloche, Río Negro',
-      fechaInicio: '15/11/2026',
-      fechaFin: '22/11/2026',
-      presupuestoTotal: 450000,
-      gastosActuales: 180000,
-      estado: 'Planificado',
-      itinerario: [
-        {
-          dia: 1,
-          fecha: '15/11/2026',
-          actividades: [
-            {
-              id: 101,
-              hora: '10:00',
-              descripcion: 'Llegada y check-in en hotel',
-              categoria: 'Alojamiento'
-            },
-            {
-              id: 102,
-              hora: '15:00',
-              descripcion: 'Circuito Chico y punto panorámico',
-              categoria: 'Excursión'
-            }
-          ]
-        },
-        {
-          dia: 2,
-          fecha: '16/11/2026',
-          actividades: [
-            {
-              id: 103,
-              hora: '09:00',
-              descripcion: 'Navegación a Isla Victoria y Bosque de Arrayanes',
-              categoria: 'Excursión'
-            }
-          ]
-        }
-      ],
-      gastos: [
-        {
-          id: 201,
-          concepto: 'Hotel Llao Llao (Reserva)',
-          categoria: 'Alojamiento',
-          monto: 120000,
-          fecha: '15/11/2026'
-        },
-        {
-          id: 202,
-          concepto: 'Excursión Circuito Chico',
-          categoria: 'Excursión',
-          monto: 35000,
-          fecha: '15/11/2026'
-        },
-        {
-          id: 203,
-          concepto: 'Cena de bienvenida',
-          categoria: 'Comida',
-          monto: 25000,
-          fecha: '15/11/2026'
-        }
-      ]
-    }
-  ];
-});
+  const [viajes, setViajes] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
 
   const [filtroEstado, setFiltroEstado] = useState('Todos');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [viajeAEditar, setViajeAEditar] = useState(null);
   const [viajeAEliminar, setViajeAEliminar] = useState(null);
   const [viajeAFinalizar, setViajeAFinalizar] = useState(null);
+
   useEffect(() => {
-    localStorage.setItem('viajes', JSON.stringify(viajes));
-  }, [viajes]);
+  const obtenerViajes = async () => {
+    try {
+      const token = localStorage.getItem('token');
+
+      const respuesta = await fetch('http://localhost:3000/api/viajes', {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || 'Error al obtener los viajes');
+      }
+
+      const listaViajes = Array.isArray(datos) ? datos : datos.viajes || [];
+
+      const viajesAdaptados = listaViajes.map((viaje) => ({
+        ...viaje,
+        id: viaje.id_viaje,
+        titulo: viaje.nombre,
+        fechaInicio: viaje.fecha_inicio?.split('T')[0].split('-').reverse().join('/'),
+        fechaFin: viaje.fecha_fin?.split('T')[0].split('-').reverse().join('/'),
+        presupuestoTotal: Number(viaje.presupuesto),
+        gastosActuales: 0,
+        itinerario: [],
+        gastos: []
+      }));
+
+      setViajes(viajesAdaptados);
+
+    } catch (error) {
+      console.error('Error al obtener viajes:', error);
+      setError(error.message);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  obtenerViajes();
+}, []);
 
   const abrirModalNuevo = () => {
     setViajeAEditar(null);
@@ -101,26 +69,85 @@ export default function MisViajes() {
     setModalAbierto(true);
   };
 
-  const eliminarViaje = (id) => {
-    const viajesActualizados = viajes.filter((viaje) => viaje.id !== id);
+  const eliminarViaje = async (id) => {
+    try {
+      const token = localStorage.getItem('token');
 
-    setViajes(viajesActualizados);
-    localStorage.setItem('viajes', JSON.stringify(viajesActualizados));
-    setViajeAEliminar(null);
+      const respuesta = await fetch(`http://localhost:3000/api/viajes/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || 'No se pudo eliminar el viaje.');
+      }
+
+      setViajes(viajes.filter((viaje) => viaje.id !== id));
+      setViajeAEliminar(null);
+    } catch (error) {
+      console.error('Error al eliminar el viaje:', error);
+      window.alert(error.message);
+    }
   };
 
-  const finalizarViaje = () => {
+  const finalizarViaje = async () => {
     if (!viajeAFinalizar) return;
 
-    const viajesActualizados = viajes.map((v) =>
-      v.id === viajeAFinalizar.id
-        ? { ...v, estado: 'Finalizado' }
-        : v
-    );
+    try {
+      const token = localStorage.getItem('token');
 
-    setViajes(viajesActualizados);
-    localStorage.setItem('viajes', JSON.stringify(viajesActualizados));
-    setViajeAFinalizar(null);
+      const convertirFecha = (fecha) => {
+        const [dia, mes, año] = fecha.split('/');
+        return `${año}-${mes}-${dia}`;
+      };
+
+      const datosViaje = {
+        nombre: viajeAFinalizar.titulo,
+        tipo_destino: viajeAFinalizar.tipo_destino,
+        id_localidad: viajeAFinalizar.id_localidad,
+        id_provincia: viajeAFinalizar.id_provincia,
+        id_lugar: viajeAFinalizar.id_lugar,
+        fecha_inicio: convertirFecha(viajeAFinalizar.fechaInicio),
+        fecha_fin: convertirFecha(viajeAFinalizar.fechaFin),
+        presupuesto: viajeAFinalizar.presupuestoTotal,
+        estado: 'Finalizado'
+      };
+
+      const respuesta = await fetch(
+        `http://localhost:3000/api/viajes/${viajeAFinalizar.id}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(datosViaje)
+        }
+      );
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || 'No se pudo finalizar el viaje.');
+      }
+
+      setViajes(
+        viajes.map((v) =>
+          v.id === viajeAFinalizar.id
+            ? { ...v, estado: 'Finalizado' }
+            : v
+        )
+      );
+
+      setViajeAFinalizar(null);
+    } catch (error) {
+      console.error('Error al finalizar viaje:', error);
+      window.alert(error.message);
+    }
   };
   
   const generarItinerario = (fechaInicio, fechaFin) => {
@@ -152,22 +179,82 @@ export default function MisViajes() {
   return itinerario;
 };
 
-  const guardarViaje = (datosViaje) => {
-    if (viajeAEditar) {
-      setViajes(viajes.map(v => v.id === viajeAEditar.id ? { ...v, ...datosViaje } : v));
-    } else {
-      const nuevoViaje = {
-        id: Date.now(),
-        ...datosViaje,
-        itinerario: generarItinerario(
-          datosViaje.fechaInicio,
-          datosViaje.fechaFin
-        ),
-        gastos: []
-      };
-      setViajes([...viajes, nuevoViaje]);
+  const guardarViaje = async (datosViaje) => {
+  try {
+    const token = localStorage.getItem('token');
+
+    const convertirFecha = (fecha) => {
+      const [dia, mes, año] = fecha.split('/');
+      return `${año}-${mes}-${dia}`;
+    };
+
+    const viaje = {
+      nombre: datosViaje.titulo,
+      tipo_destino: datosViaje.tipo_destino,
+      id_localidad: datosViaje.id_localidad,
+      id_provincia: datosViaje.id_provincia,
+      id_lugar: datosViaje.id_lugar,
+      fecha_inicio: convertirFecha(datosViaje.fechaInicio),
+      fecha_fin: convertirFecha(datosViaje.fechaFin),
+      presupuesto: datosViaje.presupuestoTotal,
+      estado: datosViaje.estado
+    };
+
+    const url = viajeAEditar
+      ? `http://localhost:3000/api/viajes/${viajeAEditar.id}`
+      : 'http://localhost:3000/api/viajes';
+
+    const respuesta = await fetch(url, {
+      method: viajeAEditar ? 'PUT' : 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(viaje)
+    });
+
+    const datos = await respuesta.json();
+
+    if (!respuesta.ok) {
+      throw new Error(datos.mensaje || 'No se pudo guardar el viaje.');
     }
-  };
+
+    // Actualizar la lista consultando nuevamente el backend
+    const respuestaViajes = await fetch('http://localhost:3000/api/viajes', {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+
+    const lista = await respuestaViajes.json();
+
+    if (!respuestaViajes.ok) {
+      throw new Error('El viaje se guardó, pero no se pudo actualizar la lista.');
+    }
+
+    const listaViajes = Array.isArray(lista) ? lista : lista.viajes || [];
+
+    const viajesAdaptados = listaViajes.map((v) => ({
+      ...v,
+      id: v.id_viaje,
+      titulo: v.nombre,
+      fechaInicio: v.fecha_inicio?.split('T')[0].split('-').reverse().join('/'),
+      fechaFin: v.fecha_fin?.split('T')[0].split('-').reverse().join('/'),
+      presupuestoTotal: Number(v.presupuesto),
+      gastosActuales: 0,
+      itinerario: [],
+      gastos: []
+    }));
+
+    setViajes(viajesAdaptados);
+    setModalAbierto(false);
+    setViajeAEditar(null);
+
+  } catch (error) {
+    console.error('Error al guardar el viaje:', error);
+    window.alert(error.message);
+  }
+};
 
   const viajesFiltrados = filtroEstado === 'Todos'
     ? viajes

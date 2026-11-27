@@ -77,7 +77,7 @@ const obtenerLugarPorId = async (req, res) => {
 // BUSCAR LUGARES POR NOMBRE, LOCALIDAD O PROVINCIA
 const buscarLugares = async (req, res) => {
     try {
-        const { nombre, localidad, provincia } = req.query;
+        const { nombre, localidad, provincia, busqueda } = req.query;
 
         const resultado = await pool.query(`
             SELECT
@@ -95,11 +95,14 @@ const buscarLugares = async (req, res) => {
             INNER JOIN provincia p ON l.id_provincia = p.id_provincia
             INNER JOIN entorno e ON lt.id_entorno = e.id_entorno
             WHERE lt.activo = TRUE
-                AND ($1::VARCHAR IS NULL OR lt.nombre ILIKE '%' || $1 || '%')
-                AND ($2::VARCHAR IS NULL OR l.nombre ILIKE '%' || $2 || '%')
-                AND ($3::VARCHAR IS NULL OR p.nombre ILIKE '%' || $3 || '%')
+                AND (
+                    $1::VARCHAR IS NULL
+                    OR lt.nombre ILIKE '%' || $1 || '%'
+                    OR l.nombre ILIKE '%' || $1 || '%'
+                    OR p.nombre ILIKE '%' || $1 || '%'
+                )
             ORDER BY lt.nombre;
-        `, [nombre || null, localidad || null, provincia || null]);
+        `, [busqueda || null]);
 
         res.status(200).json(resultado.rows);
 

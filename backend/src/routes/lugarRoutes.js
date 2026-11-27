@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 
+const verificarToken = require('../middlewares/authMiddleware');
+
 const {
     obtenerLugares,
     obtenerLugarPorId,
@@ -11,21 +13,18 @@ const {
     consultarClima
 } = require('../controllers/lugarController');
 
-// Consultar todos los lugares
 router.get('/', obtenerLugares);
 
-// Buscar lugares por nombre, localidad o provincia
 router.get('/buscar', buscarLugares);
 
-// Consultar el clima de un lugar turístico para una fecha
 router.get('/:id/clima', consultarClima);
 
 router.get('/:id', obtenerLugarPorId);
 
-router.post('/', crearLugar);
+router.post('/', verificarToken, crearLugar);
 
-router.put('/:id', actualizarLugar);
+router.put('/:id', verificarToken, actualizarLugar);
 
-router.delete('/:id', eliminarLugar);
+router.delete('/:id', verificarToken, eliminarLugar);
 
 module.exports = router;

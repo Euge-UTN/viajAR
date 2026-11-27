@@ -1,34 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import glaciar from "../assets/glaciar.jpg";
 import bariloche from "../assets/bariloche.jpg";
 import quebrada from "../assets/quebrada.jpg";
-
-const resultadosPrueba = [
-  {
-    tipo: "Lugar turístico",
-    nombre: "Cataratas del Iguazú",
-    localidad: "Puerto Iguazú",
-    provincia: "Misiones",
-  },
-  {
-    tipo: "Lugar turístico",
-    nombre: "Playa Grande",
-    localidad: "Mar del Plata",
-    provincia: "Buenos Aires",
-  },
-  {
-    tipo: "Lugar turístico",
-    nombre: "Parque Independencia",
-    localidad: "Tandil",
-    provincia: "Buenos Aires",
-  },
-  {
-    tipo: "Localidad",
-    nombre: "Mar del Plata",
-    provincia: "Buenos Aires",
-  },
-];
 
 const destinosDestacados = [
   {
@@ -62,26 +36,57 @@ const destinosDestacados = [
 
 export default function Home() {
   const [busqueda, setBusqueda] = useState("");
+  const [resultados, setResultados] = useState([]);
+  const [cargando, setCargando] = useState(false);
+  const [errorBusqueda, setErrorBusqueda] = useState("");
+
   const navigate = useNavigate();
 
-  const resultados =
-  busqueda.length >= 4
-    ? resultadosPrueba.filter((resultado) => {
-        const texto = busqueda.toLowerCase();
+  useEffect(() => {
+    const buscarLugares = async () => {
+      if (busqueda.trim().length < 4) {
+        setResultados([]);
+        setErrorBusqueda("");
+        setCargando(false);
+        return;
+      }
 
-        return (
-          resultado.nombre.toLowerCase().includes(texto) ||
-          resultado.localidad?.toLowerCase().includes(texto) ||
-          resultado.provincia?.toLowerCase().includes(texto)
+      try {
+        setCargando(true);
+        setErrorBusqueda("");
+
+        const token = localStorage.getItem("token");
+
+        const respuesta = await fetch(
+          `http://localhost:3000/api/lugares/buscar?busqueda=${encodeURIComponent(busqueda.trim())}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
-      })
-    : [];
 
-const seleccionarResultado = (resultado) => {
-  if (resultado.tipo === "Lugar turístico") {
-    navigate("/detalle-lugar");
-  }
-};
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+          throw new Error(datos.mensaje || "Error al buscar lugares");
+        }
+
+        setResultados(datos);
+      } catch (error) {
+        setErrorBusqueda(error.message);
+        setResultados([]);
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    buscarLugares();
+  }, [busqueda]);
+
+  const seleccionarResultado = (resultado) => {
+    navigate(`/destino/${resultado.id_lugar}`);
+  };
 
   return (
     <div className="min-h-[75vh] bg-[#F7F9F8] -mx-4 -mt-4 px-4 py-12 sm:px-6 lg:px-8">
@@ -122,34 +127,34 @@ const seleccionarResultado = (resultado) => {
             className="w-full rounded-xl border border-[#7DA3A1] bg-white px-4 py-3 text-[#324851] outline-none focus:border-[#34675C] focus:ring-2 focus:ring-[#7DA3A1]/30"
           />
 
-          {busqueda.length >= 4 && (
+          {busqueda.trim().length >= 4 && (
             <div className="mt-4 space-y-3">
-              {resultados.length > 0 ? (
+              {cargando ? (
+                <p className="text-[#46565A] py-3">
+                  Buscando lugares...
+                </p>
+              ) : errorBusqueda ? (
+                <p className="text-red-600 py-3">
+                  {errorBusqueda}
+                </p>
+              ) : resultados.length > 0 ? (
                 resultados.map((resultado) => (
                   <button
-                    key={`${resultado.tipo}-${resultado.nombre}`}
+                    key={resultado.id_lugar}
                     onClick={() => seleccionarResultado(resultado)}
                     className="w-full text-left bg-[#F7F9F8] border border-[#7DA3A1] rounded-xl p-4 hover:bg-[#E6E6E6] transition"
                   >
                     <p className="text-sm font-semibold uppercase tracking-wide text-[#34675C]">
-                      {resultado.tipo}
+                      Lugar turístico
                     </p>
 
                     <h3 className="text-lg font-semibold text-[#324851] mt-1">
                       {resultado.nombre}
                     </h3>
 
-                    {resultado.localidad && (
-                      <p className="text-sm text-[#46565A] mt-1">
-                        {resultado.localidad} · {resultado.provincia}
-                      </p>
-                    )}
-
-                    {!resultado.localidad && resultado.provincia && (
-                      <p className="text-sm text-[#46565A] mt-1">
-                        {resultado.provincia}
-                      </p>
-                    )}
+                    <p className="text-sm text-[#46565A] mt-1">
+                      {resultado.localidad} · {resultado.provincia}
+                    </p>
                   </button>
                 ))
               ) : (
@@ -161,74 +166,74 @@ const seleccionarResultado = (resultado) => {
           )}
         </div>
 
-    {/* Destinos destacados */}
-      <div className="max-w-5xl mx-auto mt-12">
+        {/* Destinos destacados */}
+        <div className="max-w-5xl mx-auto mt-12">
 
-        <div className="mb-6">
-          <p className="text-sm font-semibold uppercase tracking-widest text-[#34675C]">
-            Destinos destacados
-          </p>
+          <div className="mb-6">
+            <p className="text-sm font-semibold uppercase tracking-widest text-[#34675C]">
+              Destinos destacados
+            </p>
 
-          <h2 className="text-3xl font-bold text-[#324851] mt-1">
-            Los más valorados
-          </h2>
+            <h2 className="text-3xl font-bold text-[#324851] mt-1">
+              Los más valorados
+            </h2>
 
-          <p className="text-[#46565A] mt-2">
-            Descubrí algunos de los destinos mejor valorados por la comunidad.
-          </p>
-        </div>
+            <p className="text-[#46565A] mt-2">
+              Descubrí algunos de los destinos mejor valorados por la comunidad.
+            </p>
+          </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {destinosDestacados.map((destino) => (
-            <button
-              key={destino.nombre}
-              onClick={() => navigate("/detalle-lugar")}
-              className="group text-left bg-white rounded-2xl overflow-hidden border border-[#7DA3A1] shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300"
-            >
-              <div className="relative h-56 overflow-hidden">
-                <img
-                  src={destino.imagen}
-                  alt={destino.nombre}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {destinosDestacados.map((destino) => (
+              <button
+                key={destino.nombre}
+                onClick={() => navigate("/detalle-lugar")}
+                className="group text-left bg-white rounded-2xl overflow-hidden border border-[#7DA3A1] shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300"
+              >
+                <div className="relative h-56 overflow-hidden">
+                  <img
+                    src={destino.imagen}
+                    alt={destino.nombre}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
 
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
-                <div className="absolute bottom-4 left-4 right-4">
-                  <p className="text-white text-sm font-medium">
-                    {destino.provincia}
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <p className="text-white text-sm font-medium">
+                      {destino.provincia}
+                    </p>
+
+                    <h3 className="text-white text-xl font-bold mt-1">
+                      {destino.nombre}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-[#D89B2B] font-semibold">
+                      ★ {destino.puntuacion}
+                    </span>
+
+                    <span className="text-sm text-[#46565A]">
+                      · {destino.reseñas}
+                    </span>
+                  </div>
+
+                  <p className="text-sm text-[#46565A] leading-relaxed">
+                    {destino.descripcion}
                   </p>
 
-                  <h3 className="text-white text-xl font-bold mt-1">
-                    {destino.nombre}
-                  </h3>
+                  <p className="text-sm font-semibold text-[#34675C] mt-4 group-hover:text-[#86AC41] transition">
+                    Ver destino →
+                  </p>
                 </div>
-              </div>
+              </button>
+            ))}
+          </div>
 
-              <div className="p-5">
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-[#D89B2B] font-semibold">
-                    ★ {destino.puntuacion}
-                  </span>
-
-                  <span className="text-sm text-[#46565A]">
-                    · {destino.reseñas}
-                  </span>
-                </div>
-
-                <p className="text-sm text-[#46565A] leading-relaxed">
-                  {destino.descripcion}
-                </p>
-
-                <p className="text-sm font-semibold text-[#34675C] mt-4 group-hover:text-[#86AC41] transition">
-                  Ver destino →
-                </p>
-              </div>
-            </button>
-          ))}
         </div>
-
-      </div>
       </div>
     </div>
   );
