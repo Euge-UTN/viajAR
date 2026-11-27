@@ -73,6 +73,7 @@ const obtenerFavoritos = async (req, res) => {
                 lt.id_lugar,
                 lt.nombre,
                 lt.descripcion,
+                lt.imagen_url,
                 lt.direccion,
                 lt.latitud,
                 lt.longitud,

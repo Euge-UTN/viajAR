@@ -10,6 +10,7 @@ function Perfil({ usuario }) {
   const [reseñas, setReseñas] = useState([]);
   const [lugaresVisitados, setLugaresVisitados] = useState([]);
   const [medallas, setMedallas] = useState([]);
+  const [imagenAmpliada, setImagenAmpliada] = useState(null);
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -337,7 +338,7 @@ function Perfil({ usuario }) {
                   key={reseña.id_resena}
                   className="p-4 rounded-2xl bg-[#F7F9F8] border border-[#7DA3A1]/20"
                 >
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
                     <span className="font-semibold text-[#324851]">
                       {reseña.lugar}
                     </span>
@@ -356,6 +357,28 @@ function Perfil({ usuario }) {
                   <p className="text-sm text-[#46565A] mt-2">
                     {reseña.comentario}
                   </p>
+
+                  {/* FOTOGRAFÍAS DE LA RESEÑA */}
+                  {reseña.imagenes && reseña.imagenes.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
+                      {reseña.imagenes.map((imagen) => (
+                        <button
+                          key={imagen.id_foto}
+                          type="button"
+                          onClick={() => setImagenAmpliada(imagen.url_foto)}
+                          className="block w-full cursor-zoom-in"
+                          aria-label="Ampliar fotografía"
+                        >
+                          <img
+                            src={imagen.url_foto}
+                            alt="Fotografía de la reseña"
+                            className="w-full h-32 object-cover rounded-xl hover:opacity-90 transition"
+                            loading="lazy"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -363,10 +386,35 @@ function Perfil({ usuario }) {
 
         </section>
 
+        {/* MODAL: IMAGEN AMPLIADA */}
+        {imagenAmpliada && (
+          <div
+            className="fixed inset-0 z-[10000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setImagenAmpliada(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setImagenAmpliada(null)}
+              className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white text-2xl flex items-center justify-center leading-none hover:bg-white/25 transition"
+              aria-label="Cerrar imagen"
+            >
+              ×
+            </button>
+
+            <img
+              src={imagenAmpliada}
+              alt="Fotografía ampliada de la reseña"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+        )}
+
       </div>
     </div>
   );
 }
 
 export default Perfil;
+
 

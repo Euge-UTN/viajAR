@@ -114,18 +114,7 @@ const buscarLugares = async (req, res) => {
                     p.nombre AS provincia,
                     l.latitud,
                     l.longitud,
-                    (
-                        SELECT lt.imagen_url
-                        FROM lugar_turistico lt
-                        INNER JOIN localidad otra_localidad
-                            ON lt.id_localidad = otra_localidad.id_localidad
-                        WHERE otra_localidad.nombre = l.nombre
-                            AND otra_localidad.id_provincia = l.id_provincia
-                            AND lt.activo = TRUE
-                            AND lt.imagen_url IS NOT NULL
-                        ORDER BY lt.id_lugar
-                        LIMIT 1
-                    ) AS imagen_url
+                    l.imagen_url
                 FROM localidad l
                 INNER JOIN provincia p
                     ON l.id_provincia = p.id_provincia
@@ -200,6 +189,7 @@ const obtenerLocalidadPorId = async (req, res) => {
             SELECT
                 l.id_localidad,
                 l.nombre,
+                l.imagen_url,
                 l.latitud,
                 l.longitud,
                 p.id_provincia,

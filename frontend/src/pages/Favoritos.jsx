@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import cataratas from "../assets/cataratas.jpg";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
@@ -158,7 +157,9 @@ function Favoritos() {
               >
                 <div className="relative h-52">
                   <img
-                    src={favorito.imagen || cataratas}
+                    src={
+                      favorito.imagen_url || "/images/lugares/sinfoto.jpg"
+                    }
                     alt={favorito.nombre}
                     className="w-full h-full object-cover"
                   />

@@ -27,6 +27,7 @@ function DetalleLugar() {
   const [modalReseña, setModalReseña] = useState(false);
   const [puntuacion, setPuntuacion] = useState(5);
   const [comentario, setComentario] = useState("");
+  const [imagenes, setImagenes] = useState([]);
   const [publicandoResena, setPublicandoResena] = useState(false);
   const [mensajeResena, setMensajeResena] = useState("");
   const [errorResena, setErrorResena] = useState(false);
@@ -39,6 +40,7 @@ function DetalleLugar() {
   const [paginaActual, setPaginaActual] = useState(1);
   const [cargandoResenas, setCargandoResenas] = useState(false);
   const [errorResenas, setErrorResenas] = useState("");
+  const [imagenAmpliada, setImagenAmpliada] = useState(null);
 
   // CONSULTAR DATOS SEGÚN EL TIPO
   useEffect(() => {
@@ -86,12 +88,12 @@ function DetalleLugar() {
     }
   };
 
-  // CARGAR RESEÑAS
+  // CARGAR RESEÑAS Y VALORACIÓN
   useEffect(() => {
-    if (modalTodasResenas && id && tipo === "lugar_turistico") {
+    if (id && tipo === "lugar_turistico") {
       cargarResenas(1);
     }
-  }, [modalTodasResenas, id, tipo]);
+  }, [id, tipo]);
 
   // VERIFICAR FAVORITO EN LA BASE DE DATOS
   useEffect(() => {
@@ -134,7 +136,6 @@ function DetalleLugar() {
     verificarFavorito();
   }, [lugar, tipo]);
 
-  
   // VERIFICAR SI FUE VISITADO EN LA BASE DE DATOS
   useEffect(() => {
     const verificarVisitado = async () => {
@@ -169,7 +170,6 @@ function DetalleLugar() {
         );
 
         setEsVisitado(lugarVisitado);
-
       } catch (error) {
         console.error("Error al verificar el lugar visitado:", error);
         setEsVisitado(false);
@@ -251,6 +251,66 @@ function DetalleLugar() {
     }
   };
 
+  // SELECCIONAR IMÁGENES PARA LA RESEÑA
+  const seleccionarImagenes = async (e) => {
+    const archivos = Array.from(e.target.files || []);
+
+    if (imagenes.length + archivos.length > 3) {
+      setMensajeResena("Podés seleccionar un máximo de 3 imágenes.");
+      setErrorResena(true);
+      e.target.value = "";
+      return;
+    }
+
+    const tiposPermitidos = ["image/jpeg", "image/png", "image/webp"];
+
+    for (const archivo of archivos) {
+      if (!tiposPermitidos.includes(archivo.type)) {
+        setMensajeResena("Solo se permiten imágenes JPG, PNG o WebP.");
+        setErrorResena(true);
+        e.target.value = "";
+        return;
+      }
+
+      if (archivo.size > 5 * 1024 * 1024) {
+        setMensajeResena("Cada imagen puede pesar como máximo 5 MB.");
+        setErrorResena(true);
+        e.target.value = "";
+        return;
+      }
+    }
+
+    const nuevasImagenes = await Promise.all(
+      archivos.map((archivo) => {
+        return new Promise((resolve) => {
+          const lector = new FileReader();
+
+          lector.onload = () => {
+            resolve({
+              archivo,
+              vistaPrevia: lector.result
+            });
+          };
+
+          lector.readAsDataURL(archivo);
+        });
+      })
+    );
+
+    setImagenes((anteriores) => [...anteriores, ...nuevasImagenes]);
+
+    setMensajeResena("");
+    setErrorResena(false);
+    e.target.value = "";
+  };
+
+  // ELIMINAR UNA IMAGEN SELECCIONADA
+  const eliminarImagenSeleccionada = (indice) => {
+    setImagenes((anteriores) =>
+      anteriores.filter((_, index) => index !== indice)
+    );
+  };
+
   // CAMBIAR FAVORITO EN LA BASE DE DATOS
   const cambiarFavorito = async () => {
     if (!lugar || tipo !== "lugar_turistico") return;
@@ -291,7 +351,7 @@ function DetalleLugar() {
     setErrorResena(false);
     setModalReseña(true);
   };
-    
+
   // PUBLICAR RESEÑA
   const publicarResena = async () => {
     setMensajeResena("");
@@ -308,18 +368,23 @@ function DetalleLugar() {
 
       const token = localStorage.getItem("token");
 
+      const formulario = new FormData();
+
+      formulario.append("puntuacion", puntuacion);
+      formulario.append("comentario", comentario.trim());
+
+      imagenes.forEach((imagen) => {
+        formulario.append("imagenes", imagen.archivo);
+      });
+
       const respuesta = await fetch(
         `http://localhost:3000/api/resenas/${id}`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Authorization: `Bearer ${token}`
           },
-          body: JSON.stringify({
-            puntuacion,
-            comentario: comentario.trim()
-          })
+          body: formulario
         }
       );
 
@@ -332,9 +397,11 @@ function DetalleLugar() {
       }
 
       setYaReseñado(true);
+      await cargarResenas(1);
       setEsVisitado(true);
       setComentario("");
       setPuntuacion(5);
+      setImagenes([]);
       setModalReseña(false);
 
       setMensajeResena("Reseña publicada correctamente.");
@@ -425,9 +492,17 @@ function DetalleLugar() {
           {/* IMAGEN PRINCIPAL */}
           <div className="relative h-72 sm:h-96 rounded-3xl overflow-hidden">
             <img
-              src="/images/lugares/sinfoto.jpg"
+              src={
+                tipo === "localidad" && lugar.imagen_url
+                  ? lugar.imagen_url
+                  : "/images/lugares/sinfoto.jpg"
+              }
               alt={nombre}
               className="w-full h-full object-cover"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = "/images/lugares/sinfoto.jpg";
+              }}
             />
 
             <div className="absolute inset-0 bg-gradient-to-t from-[#263832]/80 via-transparent to-transparent" />
@@ -962,7 +1037,7 @@ function DetalleLugar() {
         {/* MODAL: ESCRIBIR RESEÑA */}
         {modalReseña && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl p-6 max-w-md w-full border border-slate-200 shadow-xl">
+            <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[85vh] overflow-y-auto border border-slate-200 shadow-xl">
               <h3 className="text-xl font-bold text-[#324851] mb-1">
                 Escribir reseña
               </h3>
@@ -1017,6 +1092,46 @@ function DetalleLugar() {
                 />
               </div>
 
+              {/* IMÁGENES DE LA RESEÑA */}
+              <div className="mb-6">
+                <label className="block text-sm font-semibold text-[#324851] mb-2">
+                  Agregar fotografías (opcional)
+                </label>
+
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={seleccionarImagenes}
+                  disabled={publicandoResena || imagenes.length >= 3}
+                  className="w-full text-sm text-[#46565A] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#34675C] file:text-white file:font-semibold hover:file:bg-[#2B574E]"
+                />
+
+                {imagenes.length > 0 && (
+                  <div className="grid grid-cols-3 gap-3 mt-4">
+                    {imagenes.map((imagen, index) => (
+                      <div key={index} className="relative">
+                        <img
+                          src={imagen.vistaPrevia}
+                          alt={`Vista previa ${index + 1}`}
+                          className="w-full h-24 object-cover rounded-xl"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => eliminarImagenSeleccionada(index)}
+                          disabled={publicandoResena}
+                          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/90 text-gray-600 shadow-sm flex items-center justify-center text-lg font-medium hover:bg-white hover:text-gray-900 transition disabled:opacity-50"
+                          aria-label="Eliminar imagen"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {mensajeResena && modalReseña && (
                 <p
                   role="alert"
@@ -1036,6 +1151,7 @@ function DetalleLugar() {
                     setModalReseña(false);
                     setComentario("");
                     setPuntuacion(5);
+                    setImagenes([]);
                     setMensajeResena("");
                     setErrorResena(false);
                   }}
@@ -1139,6 +1255,28 @@ function DetalleLugar() {
                         <p className="text-[#46565A] mt-3 text-sm leading-relaxed">
                           {resena.comentario || "Sin comentario."}
                         </p>
+
+                        {/* FOTOGRAFÍAS DE LA RESEÑA */}
+                        {resena.imagenes && resena.imagenes.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
+                            {resena.imagenes.map((imagen) => (
+                            <button
+                              key={imagen.id_foto}
+                              type="button"
+                              onClick={() => setImagenAmpliada(imagen.url_foto)}
+                              className="block w-full cursor-zoom-in"
+                              aria-label="Ampliar fotografía"
+                            >
+                              <img
+                                src={imagen.url_foto}
+                                alt="Fotografía de la reseña"
+                                className="w-full h-32 object-cover rounded-xl hover:opacity-90 transition"
+                                loading="lazy"
+                              />
+                            </button>
+                          ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </>
@@ -1182,6 +1320,30 @@ function DetalleLugar() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* MODAL: IMAGEN AMPLIADA */}
+        {imagenAmpliada && (
+          <div
+            className="fixed inset-0 z-[10000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setImagenAmpliada(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setImagenAmpliada(null)}
+              className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white text-2xl flex items-center justify-center leading-none hover:bg-white/25 transition"
+              aria-label="Cerrar imagen"
+            >
+              ×
+            </button>
+
+            <img
+              src={imagenAmpliada}
+              alt="Fotografía ampliada de la reseña"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl"
+            />
           </div>
         )}
       </div>
