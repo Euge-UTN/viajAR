@@ -2,7 +2,6 @@ import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import cataratas from "../assets/cataratas.jpg";
 
 function DetalleLugar() {
   const navigate = useNavigate();
@@ -23,6 +22,7 @@ function DetalleLugar() {
   const [viajes, setViajes] = useState([]);
   const [viajeSeleccionado, setViajeSeleccionado] = useState(null);
   const [esVisitado, setEsVisitado] = useState(false);
+  const [marcandoVisitado, setMarcandoVisitado] = useState(false);
   const [yaReseñado, setYaReseñado] = useState(false);
   const [modalReseña, setModalReseña] = useState(false);
   const [puntuacion, setPuntuacion] = useState(5);
@@ -134,19 +134,49 @@ function DetalleLugar() {
     verificarFavorito();
   }, [lugar, tipo]);
 
-  // VERIFICAR SI FUE VISITADO
+  
+  // VERIFICAR SI FUE VISITADO EN LA BASE DE DATOS
   useEffect(() => {
-    if (!lugar || tipo !== "lugar_turistico") return;
+    const verificarVisitado = async () => {
+      if (!lugar || tipo !== "lugar_turistico") {
+        setEsVisitado(false);
+        return;
+      }
 
-    const lugaresVisitados = JSON.parse(
-      localStorage.getItem("lugaresVisitados") || "[]"
-    );
+      try {
+        const token = localStorage.getItem("token");
 
-    const lugarVisitado = lugaresVisitados.some(
-      (item) => Number(item.id) === Number(lugar.id_lugar)
-    );
+        const respuesta = await fetch(
+          "http://localhost:3000/api/visitados",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
 
-    setEsVisitado(lugarVisitado);
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+          throw new Error(
+            datos.mensaje || "Error al consultar los lugares visitados."
+          );
+        }
+
+        const lugarVisitado = (datos.lugaresVisitados || []).some(
+          (item) =>
+            Number(item.id_lugar) === Number(lugar.id_lugar)
+        );
+
+        setEsVisitado(lugarVisitado);
+
+      } catch (error) {
+        console.error("Error al verificar el lugar visitado:", error);
+        setEsVisitado(false);
+      }
+    };
+
+    verificarVisitado();
   }, [lugar, tipo]);
 
   // VERIFICAR SI YA PUBLICÓ UNA RESEÑA
@@ -253,40 +283,15 @@ function DetalleLugar() {
     }
   };
 
-  // MARCAR COMO VISITADO
+  // ABRIR MODAL PARA MARCAR COMO VISITADO
   const marcarComoVisitado = () => {
-    if (!lugar) return;
+    if (!lugar || esVisitado) return;
 
-    const lugaresVisitados = JSON.parse(
-      localStorage.getItem("lugaresVisitados") || "[]"
-    );
-
-    const yaVisitado = lugaresVisitados.some(
-      (item) => Number(item.id) === Number(lugar.id_lugar)
-    );
-
-    if (!yaVisitado) {
-      const nuevoLugar = {
-        id: lugar.id_lugar,
-        nombre: lugar.nombre,
-        localidad: lugar.localidad,
-        provincia: lugar.provincia
-      };
-
-      const lugaresActualizados = [
-        ...lugaresVisitados,
-        nuevoLugar
-      ];
-
-      localStorage.setItem(
-        "lugaresVisitados",
-        JSON.stringify(lugaresActualizados)
-      );
-
-      setEsVisitado(true);
-    }
+    setMensajeResena("");
+    setErrorResena(false);
+    setModalReseña(true);
   };
-
+    
   // PUBLICAR RESEÑA
   const publicarResena = async () => {
     setMensajeResena("");
@@ -327,6 +332,7 @@ function DetalleLugar() {
       }
 
       setYaReseñado(true);
+      setEsVisitado(true);
       setComentario("");
       setPuntuacion(5);
       setModalReseña(false);
@@ -419,7 +425,7 @@ function DetalleLugar() {
           {/* IMAGEN PRINCIPAL */}
           <div className="relative h-72 sm:h-96 rounded-3xl overflow-hidden">
             <img
-              src={cataratas}
+              src="/images/lugares/sinfoto.jpg"
               alt={nombre}
               className="w-full h-full object-cover"
             />
@@ -622,9 +628,13 @@ function DetalleLugar() {
           </button>
 
           <img
-            src={cataratas}
+            src={lugar.imagen_url || "/images/lugares/sinfoto.jpg"}
             alt={nombreLugar}
             className="w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = "/images/lugares/sinfoto.jpg";
+            }}
           />
 
           <div className="absolute inset-0 bg-gradient-to-t from-[#263832]/70 via-transparent to-transparent" />
@@ -681,9 +691,10 @@ function DetalleLugar() {
                 <button
                   type="button"
                   onClick={marcarComoVisitado}
-                  className="px-5 py-3 rounded-xl bg-white border border-[#7DA3A1]/50 text-[#34675C] font-semibold hover:bg-[#34675C] hover:text-white transition"
+                  disabled={marcandoVisitado}
+                  className="px-5 py-3 rounded-xl bg-white border border-[#7DA3A1]/50 text-[#34675C] font-semibold hover:bg-[#34675C] hover:text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Marcar como visitado
+                  {marcandoVisitado ? "Registrando..." : "Marcar como visitado"}
                 </button>
               ) : yaReseñado ? (
                 <button

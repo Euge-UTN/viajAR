@@ -12,6 +12,7 @@ const obtenerLugares = async (req, res) => {
                 lt.direccion,
                 lt.latitud,
                 lt.longitud,
+                lt.imagen_url,
                 l.id_localidad,
                 l.nombre AS localidad,
                 p.id_provincia,
@@ -47,6 +48,7 @@ const obtenerLugarPorId = async (req, res) => {
                 lt.direccion,
                 lt.latitud,
                 lt.longitud,
+                lt.imagen_url,
                 l.id_localidad,
                 l.nombre AS localidad,
                 p.id_provincia,
@@ -96,7 +98,8 @@ const buscarLugares = async (req, res) => {
                     NULL::VARCHAR AS localidad,
                     p.nombre AS provincia,
                     p.latitud,
-                    p.longitud
+                    p.longitud,
+                    NULL::VARCHAR AS imagen_url
                 FROM provincia p
                 WHERE p.nombre ILIKE $1
 
@@ -110,7 +113,19 @@ const buscarLugares = async (req, res) => {
                     l.nombre AS localidad,
                     p.nombre AS provincia,
                     l.latitud,
-                    l.longitud
+                    l.longitud,
+                    (
+                        SELECT lt.imagen_url
+                        FROM lugar_turistico lt
+                        INNER JOIN localidad otra_localidad
+                            ON lt.id_localidad = otra_localidad.id_localidad
+                        WHERE otra_localidad.nombre = l.nombre
+                            AND otra_localidad.id_provincia = l.id_provincia
+                            AND lt.activo = TRUE
+                            AND lt.imagen_url IS NOT NULL
+                        ORDER BY lt.id_lugar
+                        LIMIT 1
+                    ) AS imagen_url
                 FROM localidad l
                 INNER JOIN provincia p
                     ON l.id_provincia = p.id_provincia
@@ -126,7 +141,8 @@ const buscarLugares = async (req, res) => {
                     l.nombre AS localidad,
                     p.nombre AS provincia,
                     lt.latitud,
-                    lt.longitud
+                    lt.longitud,
+                    lt.imagen_url
                 FROM lugar_turistico lt
                 INNER JOIN localidad l
                     ON lt.id_localidad = l.id_localidad

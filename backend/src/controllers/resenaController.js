@@ -10,7 +10,6 @@ const esIdValido = (id) => {
     return /^[1-9]\d*$/.test(String(id));
 };
 
-
 // PUBLICAR UNA RESEÑA
 const crearResena = async (req, res) => {
     try {
@@ -91,6 +90,16 @@ const crearResena = async (req, res) => {
                 mensaje: 'Ya publicaste una reseña para este lugar'
             });
         }
+
+        // REGISTRAR EL LUGAR COMO VISITADO AL PUBLICAR LA RESEÑA
+        await pool.query(`
+            INSERT INTO lugar_visitado (
+                id_usuario,
+                id_lugar
+            )
+            VALUES ($1, $2)
+            ON CONFLICT (id_usuario, id_lugar) DO NOTHING;
+        `, [req.usuario.id, idLugar]);
 
         await verificarMedallasVisitas(req.usuario.id);
         await verificarMedallasResenas(req.usuario.id);

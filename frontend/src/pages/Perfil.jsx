@@ -1,66 +1,85 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 function Perfil({ usuario }) {
   const navigate = useNavigate();
 
   const [viajes, setViajes] = useState([]);
   const [reseñas, setReseñas] = useState([]);
+  const [lugaresVisitados, setLugaresVisitados] = useState([]);
+  const [medallas, setMedallas] = useState([]);
 
   useEffect(() => {
-    const viajesGuardados = JSON.parse(
-      localStorage.getItem("viajes") || "[]"
-    );
+    const cargarDatos = async () => {
+      try {
+        const token = localStorage.getItem("token");
 
-    setViajes(viajesGuardados);
+        if (!token) {
+          console.error("No se encontró el token de autenticación.");
+          return;
+        }
 
-    const reseñasGuardadas = JSON.parse(
-      localStorage.getItem("reseñas") || "[]"
-    );
+        const opciones = {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        };
 
-    setReseñas(reseñasGuardadas);
+        const [
+          respuestaViajes,
+          respuestaReseñas,
+          respuestaVisitados,
+          respuestaMedallas
+        ] = await Promise.all([
+          fetch(`${API_URL}/api/viajes`, opciones),
+          fetch(`${API_URL}/api/resenas`, opciones),
+          fetch(`${API_URL}/api/visitados`, opciones),
+          fetch(`${API_URL}/api/medallas`, opciones)
+        ]);
+
+        if (
+          !respuestaViajes.ok ||
+          !respuestaReseñas.ok ||
+          !respuestaVisitados.ok ||
+          !respuestaMedallas.ok
+        ) {
+          throw new Error("No se pudieron consultar todos los datos del perfil.");
+        }
+
+        const [
+          datosViajes,
+          datosReseñas,
+          datosVisitados,
+          datosMedallas
+        ] = await Promise.all([
+          respuestaViajes.json(),
+          respuestaReseñas.json(),
+          respuestaVisitados.json(),
+          respuestaMedallas.json()
+        ]);
+
+        setViajes(Array.isArray(datosViajes) ? datosViajes : []);
+        setReseñas(Array.isArray(datosReseñas.resenas) ? datosReseñas.resenas : []);
+        setLugaresVisitados(
+          Array.isArray(datosVisitados.lugaresVisitados)
+            ? datosVisitados.lugaresVisitados
+            : []
+        );
+        setMedallas(Array.isArray(datosMedallas.medallas) ? datosMedallas.medallas : []);
+
+      } catch (error) {
+        console.error("Error al cargar los datos del perfil:", error);
+      }
+    };
+
+    cargarDatos();
   }, []);
 
-    const viajesCompletados = viajes.filter(
+  const viajesCompletados = viajes.filter(
     (viaje) => viaje.estado === "Finalizado"
-    );
-
-    const lugaresVisitados = JSON.parse(
-    localStorage.getItem("lugaresVisitados") || "[]"
-    );
-
-  const medallas = [
-    {
-      id: 1,
-      nombre: "Primer viaje",
-      descripcion: "Completaste tu primer viaje.",
-      obtenida: viajesCompletados.length >= 1
-    },
-    {
-      id: 2,
-      nombre: "Viajero frecuente",
-      descripcion: "Completaste 3 viajes.",
-      obtenida: viajesCompletados.length >= 3
-    },
-    {
-      id: 3,
-      nombre: "Explorador",
-      descripcion: "Visitaste 5 lugares.",
-      obtenida: lugaresVisitados.length >= 5
-    },
-    {
-      id: 4,
-      nombre: "Crítico viajero",
-      descripcion: "Publicaste tu primera reseña.",
-      obtenida: reseñas.length >= 1
-    },
-    {
-      id: 5,
-      nombre: "Gran explorador",
-      descripcion: "Visitaste 10 lugares.",
-      obtenida: lugaresVisitados.length >= 10
-    }
-  ];
+  );
 
   return (
     <div className="min-h-[75vh] bg-[#F7F9F8] -mx-4 -mt-4 px-4 py-8 sm:px-6 lg:px-8">
@@ -116,36 +135,34 @@ function Perfil({ usuario }) {
                 Diario de viajero
               </p>
 
+              <h1 className="text-3xl sm:text-4xl font-bold text-[#324851]">
+                {usuario?.nombre || "Mi perfil"}
+              </h1>
 
-            <h1 className="text-3xl sm:text-4xl font-bold text-[#324851]">
-              {usuario?.nombre || "Mi perfil"}
-            </h1>
+              <div className="flex items-center gap-1 mt-2">
+                {[1, 2, 3, 4, 5].map((estrella) => {
+                  const medallasObtenidas = medallas.filter(
+                    (medalla) => medalla.obtenida
+                  ).length;
 
-            <div className="flex items-center gap-1 mt-2">
-              {[1, 2, 3, 4, 5].map((estrella) => {
-                const medallasObtenidas = medallas.filter(
-                  (medalla) => medalla.obtenida
-                ).length;
+                  return (
+                    <span
+                      key={estrella}
+                      className={`text-xl ${
+                        estrella <= medallasObtenidas
+                          ? "text-[#86AC41]"
+                          : "text-gray-300"
+                      }`}
+                    >
+                      ★
+                    </span>
+                  );
+                })}
 
-                return (
-                  <span
-                    key={estrella}
-                    className={`text-xl ${
-                      estrella <= medallasObtenidas
-                        ? "text-[#86AC41]"
-                        : "text-gray-300"
-                    }`}
-                  >
-                    ★
-                  </span>
-                );
-              })}
-
-              <span className="text-sm text-[#46565A] ml-2">
-                {medallas.filter((medalla) => medalla.obtenida).length} de 5 estrellas
-              </span>
-            </div>
-
+                <span className="text-sm text-[#46565A] ml-2">
+                  {medallas.filter((medalla) => medalla.obtenida).length} de 5 estrellas
+                </span>
+              </div>
 
               <p className="mt-1 text-[#46565A]">
                 Tu recorrido, experiencias y logros en ViajAR.
@@ -192,13 +209,15 @@ function Perfil({ usuario }) {
                 {reseñas.length}
               </p>
             </div>
+
             <div className="bg-white rounded-2xl border border-[#7DA3A1]/30 p-5">
-                <p className="text-sm text-[#46565A]">
-                    Lugares visitados
-                </p>
-                <p className="text-3xl font-bold text-[#34675C] mt-1">
-                    {lugaresVisitados.length}
-                </p>
+              <p className="text-sm text-[#46565A]">
+                Lugares visitados
+              </p>
+
+              <p className="text-3xl font-bold text-[#34675C] mt-1">
+                {lugaresVisitados.length}
+              </p>
             </div>
 
           </div>
@@ -214,7 +233,7 @@ function Perfil({ usuario }) {
 
             {medallas.map((medalla) => (
               <div
-                key={medalla.id}
+                key={medalla.id_medalla}
                 className={`rounded-2xl p-4 text-center border ${
                   medalla.obtenida
                     ? "bg-[#BAC8B1]/30 border-[#7DA3A1]/40"
@@ -279,12 +298,12 @@ function Perfil({ usuario }) {
             <div className="space-y-3">
               {viajesCompletados.map((viaje) => (
                 <div
-                  key={viaje.id}
+                  key={viaje.id_viaje}
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-2xl bg-[#F7F9F8] border border-[#7DA3A1]/20"
                 >
                   <div>
                     <h3 className="font-bold text-[#324851]">
-                      {viaje.titulo}
+                      {viaje.nombre}
                     </h3>
 
                     <p className="text-sm text-[#46565A]">
@@ -293,7 +312,7 @@ function Perfil({ usuario }) {
                   </div>
 
                   <p className="text-sm text-[#34675C] font-medium">
-                    {viaje.fechaInicio} - {viaje.fechaFin}
+                    {new Date(viaje.fecha_inicio).toLocaleDateString("es-AR", { timeZone: "UTC" })} - {new Date(viaje.fecha_fin).toLocaleDateString("es-AR", { timeZone: "UTC" })}
                   </p>
                 </div>
               ))}
@@ -315,24 +334,25 @@ function Perfil({ usuario }) {
             <div className="space-y-4">
               {reseñas.map((reseña) => (
                 <div
-                  key={reseña.id}
+                  key={reseña.id_resena}
                   className="p-4 rounded-2xl bg-[#F7F9F8] border border-[#7DA3A1]/20"
                 >
-                <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2 mb-2">
                     <span className="font-semibold text-[#324851]">
-                        {reseña.lugar}
+                      {reseña.lugar}
                     </span>
 
                     <span className="text-[#86AC41]">
-                        {"★".repeat(reseña.puntuacion || 0)}
+                      {"★".repeat(reseña.puntuacion || 0)}
                     </span>
 
-                    {reseña.fecha && (
-                        <span className="text-sm text-[#46565A]">
-                         {reseña.fecha}
-                        </span>
+                    {reseña.fecha_creacion && (
+                      <span className="text-sm text-[#46565A]">
+                        {new Date(reseña.fecha_creacion).toLocaleDateString("es-AR")}
+                      </span>
                     )}
-                </div>
+                  </div>
+
                   <p className="text-sm text-[#46565A] mt-2">
                     {reseña.comentario}
                   </p>
@@ -349,3 +369,4 @@ function Perfil({ usuario }) {
 }
 
 export default Perfil;
+

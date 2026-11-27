@@ -13,8 +13,10 @@ const viajeRoutes = require('./routes/viajeRoutes');
 const itinerarioRoutes = require('./routes/itinerarioRoutes');
 const gastoRoutes = require('./routes/gastoRoutes');
 const favoritoRoutes = require('./routes/favoritoRoutes');
+const lugarVisitadoRoutes = require('./routes/lugarVisitadoRoutes');
 const resenaRoutes = require('./routes/resenaRoutes');
 const actividadRoutes = require('./routes/actividadRoutes');
+const medallaRoutes = require('./routes/medallaRoutes');
 
 const app = express();
 
@@ -30,8 +32,10 @@ app.use('/api/viajes', verificarToken, viajeRoutes);
 app.use('/api/itinerarios', verificarToken, itinerarioRoutes);
 app.use('/api/gastos', verificarToken, gastoRoutes);
 app.use('/api/favoritos', verificarToken, favoritoRoutes);
+app.use('/api/visitados', verificarToken, lugarVisitadoRoutes);
 app.use('/api/resenas', resenaRoutes);
 app.use('/api/actividades', verificarToken, actividadRoutes);
+app.use('/api/medallas', medallaRoutes);
 
 // Ruta de prueba
 app.get('/', (req, res) => {

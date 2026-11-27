@@ -8,8 +8,6 @@ const destinosDestacados = [
   {
     nombre: "Glaciar Perito Moreno",
     provincia: "Santa Cruz",
-    puntuacion: 4.9,
-    reseñas: "1.8K reseñas",
     descripcion:
       "Un impresionante glaciar rodeado de paisajes naturales únicos.",
     imagen: glaciar,
@@ -17,8 +15,6 @@ const destinosDestacados = [
   {
     nombre: "San Carlos de Bariloche",
     provincia: "Río Negro",
-    puntuacion: 4.8,
-    reseñas: "2.1K reseñas",
     descripcion:
       "Lagos cristalinos, montañas y la mejor gastronomía en la Patagonia.",
     imagen: bariloche,
@@ -26,8 +22,6 @@ const destinosDestacados = [
   {
     nombre: "Quebrada de Humahuaca",
     provincia: "Jujuy",
-    puntuacion: 4.7,
-    reseñas: "1.5K reseñas",
     descripcion:
       "Paisajes coloridos, cultura y pueblos históricos del norte argentino.",
     imagen: quebrada,
@@ -40,7 +34,57 @@ export default function Home() {
   const [cargando, setCargando] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState("");
 
+  const [lugaresDestacados, setLugaresDestacados] = useState([]);
+
   const navigate = useNavigate();
+
+  // OBTENER LOS DESTINOS DESTACADOS DESDE LA BASE DE DATOS
+  useEffect(() => {
+    const obtenerDestinosDestacados = async () => {
+      try {
+        const token = localStorage.getItem("token");
+
+        const respuesta = await fetch(
+          "http://localhost:3000/api/lugares",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (!respuesta.ok) {
+          throw new Error("Error al obtener los destinos destacados");
+        }
+
+        const datos = await respuesta.json();
+
+        const destinos = destinosDestacados
+          .map((destino) => {
+            const lugar = datos.find(
+              (item) => item.nombre === destino.nombre
+            );
+
+            if (!lugar) return null;
+
+            return {
+              ...destino,
+              id_lugar: lugar.id_lugar,
+            };
+          })
+          .filter(Boolean);
+
+        setLugaresDestacados(destinos);
+      } catch (error) {
+        console.error(
+          "Error al obtener destinos destacados:",
+          error
+        );
+      }
+    };
+
+    obtenerDestinosDestacados();
+  }, []);
 
   useEffect(() => {
     const buscarLugares = async () => {
@@ -150,25 +194,41 @@ export default function Home() {
                     onClick={() => seleccionarResultado(resultado)}
                     className="w-full text-left bg-[#F7F9F8] border border-[#7DA3A1] rounded-xl p-4 hover:bg-[#E6E6E6] transition"
                   >
-                    <p className="text-sm font-semibold uppercase tracking-wide text-[#34675C]">
-                      {resultado.tipo === "provincia"
-                        ? "Provincia"
-                        : resultado.tipo === "localidad"
-                        ? "Localidad"
-                        : "Lugar turístico"}
-                    </p>
+                    <div className="flex items-center gap-4">
+                      {resultado.tipo !== "provincia" && (
+                        <img
+                          src={resultado.imagen_url || "/images/lugares/sinfoto.jpg"}
+                          alt={resultado.nombre}
+                          className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = "/images/lugares/sinfoto.jpg";
+                          }}
+                        />
+                      )}
 
-                    <h3 className="text-lg font-semibold text-[#324851] mt-1">
-                      {resultado.nombre}
-                    </h3>
+                      <div>
+                        <p className="text-sm font-semibold uppercase tracking-wide text-[#34675C]">
+                          {resultado.tipo === "provincia"
+                            ? "Provincia"
+                            : resultado.tipo === "localidad"
+                            ? "Localidad"
+                            : "Lugar turístico"}
+                        </p>
 
-                    <p className="text-sm text-[#46565A] mt-1">
-                      {resultado.tipo === "provincia"
-                        ? "Argentina"
-                        : resultado.tipo === "localidad"
-                        ? resultado.provincia
-                        : `${resultado.localidad} · ${resultado.provincia}`}
-                    </p>
+                        <h3 className="text-lg font-semibold text-[#324851] mt-1">
+                          {resultado.nombre}
+                        </h3>
+
+                        <p className="text-sm text-[#46565A] mt-1">
+                          {resultado.tipo === "provincia"
+                            ? "Argentina"
+                            : resultado.tipo === "localidad"
+                            ? resultado.provincia
+                            : `${resultado.localidad} · ${resultado.provincia}`}
+                        </p>
+                      </div>
+                    </div>
                   </button>
                 ))
               ) : (
@@ -189,19 +249,19 @@ export default function Home() {
             </p>
 
             <h2 className="text-3xl font-bold text-[#324851] mt-1">
-              Los más valorados
+              Descubrí Argentina
             </h2>
 
             <p className="text-[#46565A] mt-2">
-              Descubrí algunos de los destinos mejor valorados por la comunidad.
+              Explorá algunos de los lugares más emblemáticos de nuestro país.
             </p>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {destinosDestacados.map((destino) => (
+            {lugaresDestacados.map((destino) => (
               <button
-                key={destino.nombre}
-                onClick={() => navigate("/detalle-lugar")}
+                key={destino.id_lugar}
+                onClick={() => navigate(`/destino/${destino.id_lugar}`)}
                 className="group text-left bg-white rounded-2xl overflow-hidden border border-[#7DA3A1] shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300"
               >
                 <div className="relative h-56 overflow-hidden">
