@@ -243,7 +243,11 @@ export default function DetalleViaje() {
         const datos = await respuesta.json();
 
         if (!cancelado) {
-          setResultadosLugares(Array.isArray(datos) ? datos : []);
+          setResultadosLugares(
+              Array.isArray(datos)
+                ? datos.filter((item) => item.tipo === 'lugar_turistico')
+                : []
+          );
         }
       } catch (error) {
         console.error('Error al buscar lugares:', error);
@@ -301,16 +305,16 @@ export default function DetalleViaje() {
 
   // SELECCIONAR UN LUGAR DE LOS RESULTADOS
   const seleccionarLugar = (lugar) => {
-    setNuevaActividad({
-      ...nuevaActividad,
-      id_lugar: String(lugar.id_lugar)
-    });
+      setNuevaActividad({
+        ...nuevaActividad,
+        id_lugar: String(lugar.id)
+      });
 
-    setBusquedaLugar(
-      `${lugar.nombre}${lugar.localidad ? ` - ${lugar.localidad}` : ''}`
-    );
+      setBusquedaLugar(
+        `${lugar.nombre}${lugar.localidad ? ` - ${lugar.localidad}` : ''}`
+      );
 
-    setResultadosLugares([]);
+      setResultadosLugares([]);
   };
 
   // FINALIZAR VIAJE
@@ -1128,7 +1132,7 @@ export default function DetalleViaje() {
                   <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto">
                     {resultadosLugares.map((lugar) => (
                       <button
-                        key={lugar.id_lugar}
+                        key={lugar.id}
                         type="button"
                         onClick={() => seleccionarLugar(lugar)}
                         className="w-full text-left px-4 py-3 hover:bg-slate-50 border-b border-slate-100 last:border-b-0"

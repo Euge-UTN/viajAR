@@ -64,7 +64,7 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
         }
       />
 
-      {/* HOME: ACCESIBLE CON O SIN SESIÓN */}
+      {/* HOME */}
       <Route
         path="/home"
         element={
@@ -83,6 +83,30 @@ function AppRoutes({ usuario = null, setUsuario, cargandoSesion }) {
           <RutaPrivada usuario={usuario} cargandoSesion={cargandoSesion}>
             <DetalleLugar />
           </RutaPrivada>
+        }
+      />
+
+      {/* DETALLE DE PROVINCIA */}
+      <Route
+        path="/provincia/:id"
+        element={
+          cargandoSesion ? (
+            <p className="text-center">Verificando sesión...</p>
+          ) : (
+            <DetalleLugar />
+          )
+        }
+      />
+
+      {/* DETALLE DE LOCALIDAD */}
+      <Route
+        path="/localidad/:id"
+        element={
+          cargandoSesion ? (
+            <p className="text-center">Verificando sesión...</p>
+          ) : (
+            <DetalleLugar />
+          )
         }
       />
 

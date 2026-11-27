@@ -4,7 +4,7 @@ const pool = require('../config/database');
 // Consultar provincias en GeoRef
 const obtenerProvinciasGeoRef = async () => {
     const respuesta = await fetch(
-        `${URL_GEOREF}/provincias?campos=id,nombre&max=100`
+        `${URL_GEOREF}/provincias?campos=id,nombre,centroide.lat,centroide.lon&max=100`
     );
 
     if (!respuesta.ok) {
@@ -28,7 +28,7 @@ const obtenerLocalidadesGeoRef = async () => {
 
         url.searchParams.set(
             'campos',
-            'id,nombre,categoria,localidad_censal.id,provincia.id'
+            'id,nombre,categoria,localidad_censal.id,provincia.id,centroide.lat,centroide.lon'
         );
         url.searchParams.set('max', limite);
         url.searchParams.set('inicio', inicio);
@@ -85,7 +85,6 @@ const importarLocalidades = async () => {
             const parametros = [];
 
             for (const localidad of lote) {
-                // Normalizar el ID de provincia para contemplar ceros iniciales
                 const idProvinciaGeoRef = String(
                     Number(localidad.provincia.id)
                 );
@@ -101,7 +100,7 @@ const importarLocalidades = async () => {
                 const posicion = parametros.length;
 
                 valores.push(
-                    `($${posicion + 1}, $${posicion + 2}, $${posicion + 3}, $${posicion + 4}, $${posicion + 5}, TRUE)`
+                    `($${posicion + 1}, $${posicion + 2}, $${posicion + 3}, $${posicion + 4}, $${posicion + 5}, $${posicion + 6}, $${posicion + 7}, TRUE)`
                 );
 
                 parametros.push(
@@ -109,18 +108,22 @@ const importarLocalidades = async () => {
                     idProvincia,
                     localidad.id,
                     localidad.categoria || null,
-                    localidad.localidad_censal?.id || null
+                    localidad.localidad_censal?.id || null,
+                    localidad.centroide?.lat ?? null,
+                    localidad.centroide?.lon ?? null
                 );
             }
 
             await conexion.query(
-               `INSERT INTO localidad
+                `INSERT INTO localidad
                     (
                         nombre,
                         id_provincia,
                         id_georef,
                         categoria,
                         id_localidad_censal_georef,
+                        latitud,
+                        longitud,
                         activo
                     )
                 VALUES ${valores.join(', ')}
@@ -130,6 +133,8 @@ const importarLocalidades = async () => {
                     id_provincia = EXCLUDED.id_provincia,
                     categoria = EXCLUDED.categoria,
                     id_localidad_censal_georef = EXCLUDED.id_localidad_censal_georef,
+                    latitud = EXCLUDED.latitud,
+                    longitud = EXCLUDED.longitud,
                     activo = TRUE`,
                 parametros
             );
@@ -162,13 +167,21 @@ const importarProvincias = async () => {
 
         for (const provincia of provincias) {
             await conexion.query(
-                `INSERT INTO provincia (nombre, id_georef, activo)
-                 VALUES ($1, $2, TRUE)
+                `INSERT INTO provincia
+                    (nombre, id_georef, latitud, longitud, activo)
+                 VALUES ($1, $2, $3, $4, TRUE)
                  ON CONFLICT (id_georef)
                  DO UPDATE SET
                     nombre = EXCLUDED.nombre,
+                    latitud = EXCLUDED.latitud,
+                    longitud = EXCLUDED.longitud,
                     activo = TRUE`,
-                [provincia.nombre, provincia.id]
+                [
+                    provincia.nombre,
+                    provincia.id,
+                    provincia.centroide?.lat ?? null,
+                    provincia.centroide?.lon ?? null
+                ]
             );
         }
 

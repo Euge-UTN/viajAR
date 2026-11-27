@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -7,6 +7,17 @@ import cataratas from "../assets/cataratas.jpg";
 function DetalleLugar() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
+
+  const tipo = location.pathname.startsWith("/provincia/")
+    ? "provincia"
+    : location.pathname.startsWith("/localidad/")
+    ? "localidad"
+    : "lugar_turistico";
+
+  const [lugar, setLugar] = useState(null);
+  const [cargandoLugar, setCargandoLugar] = useState(true);
+  const [errorLugar, setErrorLugar] = useState("");
 
   const [modalItinerario, setModalItinerario] = useState(false);
   const [viajes, setViajes] = useState([]);
@@ -29,6 +40,44 @@ function DetalleLugar() {
   const [cargandoResenas, setCargandoResenas] = useState(false);
   const [errorResenas, setErrorResenas] = useState("");
 
+  // CONSULTAR DATOS SEGÚN EL TIPO
+  useEffect(() => {
+    const consultarDetalle = async () => {
+      try {
+        setCargandoLugar(true);
+        setErrorLugar("");
+
+        let url = "";
+
+        if (tipo === "provincia") {
+          url = `http://localhost:3000/api/lugares/provincia/${id}`;
+        } else if (tipo === "localidad") {
+          url = `http://localhost:3000/api/lugares/localidad/${id}`;
+        } else {
+          url = `http://localhost:3000/api/lugares/${id}`;
+        }
+
+        const respuesta = await fetch(url);
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+          throw new Error(datos.mensaje || "Error al consultar el destino");
+        }
+
+        setLugar(datos);
+      } catch (error) {
+        setErrorLugar(error.message);
+      } finally {
+        setCargandoLugar(false);
+      }
+    };
+
+    if (id) {
+      consultarDetalle();
+    }
+  }, [id, tipo]);
+
+  // CARGAR VIAJES
   const cargarViajes = () => {
     const viajesGuardados = localStorage.getItem("viajes");
 
@@ -37,36 +86,70 @@ function DetalleLugar() {
     }
   };
 
+  // CARGAR RESEÑAS
   useEffect(() => {
-    if (modalTodasResenas && id) {
+    if (modalTodasResenas && id && tipo === "lugar_turistico") {
       cargarResenas(1);
     }
-  }, [modalTodasResenas, id]);
+  }, [modalTodasResenas, id, tipo]);
 
+  // VERIFICAR FAVORITO EN LA BASE DE DATOS
   useEffect(() => {
-    const favoritosGuardados = JSON.parse(
-      localStorage.getItem("favoritos") || "[]"
-    );
+    const verificarFavorito = async () => {
+      if (!lugar || tipo !== "lugar_turistico") {
+        setEsFavorito(false);
+        return;
+      }
 
-    const favoritoExiste = favoritosGuardados.some(
-      (favorito) => favorito.nombre === "Cataratas del Iguazú"
-    );
+      try {
+        const token = localStorage.getItem("token");
 
-    setEsFavorito(favoritoExiste);
-  }, []);
+        const respuesta = await fetch(
+          "http://localhost:3000/api/favoritos",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
 
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+          throw new Error(datos.mensaje || "Error al consultar favoritos.");
+        }
+
+        const favoritoExiste = (datos.favoritos || []).some(
+          (favorito) =>
+            Number(favorito.id_lugar) === Number(lugar.id_lugar)
+        );
+
+        setEsFavorito(favoritoExiste);
+      } catch (error) {
+        console.error("Error al verificar el favorito:", error);
+        setEsFavorito(false);
+      }
+    };
+
+    verificarFavorito();
+  }, [lugar, tipo]);
+
+  // VERIFICAR SI FUE VISITADO
   useEffect(() => {
+    if (!lugar || tipo !== "lugar_turistico") return;
+
     const lugaresVisitados = JSON.parse(
       localStorage.getItem("lugaresVisitados") || "[]"
     );
 
     const lugarVisitado = lugaresVisitados.some(
-      (lugar) => lugar.nombre === "Cataratas del Iguazú"
+      (item) => Number(item.id) === Number(lugar.id_lugar)
     );
 
     setEsVisitado(lugarVisitado);
-  }, []);
+  }, [lugar, tipo]);
 
+  // VERIFICAR SI YA PUBLICÓ UNA RESEÑA
   useEffect(() => {
     const verificarResena = async () => {
       try {
@@ -92,17 +175,17 @@ function DetalleLugar() {
         );
 
         setYaReseñado(existeResena);
-
       } catch (error) {
         console.error("Error al verificar la reseña:", error);
       }
     };
 
-    if (id) {
+    if (id && tipo === "lugar_turistico") {
       verificarResena();
     }
-  }, [id]);
+  }, [id, tipo]);
 
+  // CONSULTAR RESEÑAS
   const cargarResenas = async (pagina = 1) => {
     try {
       setCargandoResenas(true);
@@ -126,10 +209,11 @@ function DetalleLugar() {
       }
 
       setResenas(datos.resenas);
-      setValoracion(datos.valoracion);
+      setValoracion(
+        datos.valoracion?.valoracion_promedio ?? null
+      );
       setPaginacion(datos.paginacion);
       setPaginaActual(pagina);
-
     } catch (error) {
       setErrorResenas(error.message);
     } finally {
@@ -137,62 +221,56 @@ function DetalleLugar() {
     }
   };
 
-  const cambiarFavorito = () => {
-    const favoritosGuardados = JSON.parse(
-      localStorage.getItem("favoritos") || "[]"
-    );
+  // CAMBIAR FAVORITO EN LA BASE DE DATOS
+  const cambiarFavorito = async () => {
+    if (!lugar || tipo !== "lugar_turistico") return;
 
-    if (esFavorito) {
-      const favoritosActualizados = favoritosGuardados.filter(
-        (favorito) => favorito.nombre !== "Cataratas del Iguazú"
+    try {
+      const token = localStorage.getItem("token");
+
+      const respuesta = await fetch(
+        `http://localhost:3000/api/favoritos/${lugar.id_lugar}`,
+        {
+          method: esFavorito ? "DELETE" : "POST",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       );
 
-      localStorage.setItem(
-        "favoritos",
-        JSON.stringify(favoritosActualizados)
-      );
+      const datos = await respuesta.json();
 
-      setEsFavorito(false);
-    } else {
-      const nuevoFavorito = {
-        id: 1,
-        nombre: "Cataratas del Iguazú",
-        localidad: "Puerto Iguazú",
-        provincia: "Misiones",
-        imagen: cataratas,
-        descripcion:
-          "Las Cataratas del Iguazú son uno de los principales atractivos turísticos de Argentina."
-      };
+      if (!respuesta.ok) {
+        throw new Error(
+          datos.mensaje || "No se pudo actualizar el favorito."
+        );
+      }
 
-      const favoritosActualizados = [
-        ...favoritosGuardados,
-        nuevoFavorito
-      ];
-
-      localStorage.setItem(
-        "favoritos",
-        JSON.stringify(favoritosActualizados)
-      );
-
-      setEsFavorito(true);
+      setEsFavorito(!esFavorito);
+    } catch (error) {
+      console.error("Error al cambiar favorito:", error);
+      alert(error.message);
     }
   };
 
+  // MARCAR COMO VISITADO
   const marcarComoVisitado = () => {
+    if (!lugar) return;
+
     const lugaresVisitados = JSON.parse(
       localStorage.getItem("lugaresVisitados") || "[]"
     );
 
     const yaVisitado = lugaresVisitados.some(
-      (lugar) => lugar.nombre === "Cataratas del Iguazú"
+      (item) => Number(item.id) === Number(lugar.id_lugar)
     );
 
     if (!yaVisitado) {
       const nuevoLugar = {
-        id: 1,
-        nombre: "Cataratas del Iguazú",
-        localidad: "Puerto Iguazú",
-        provincia: "Misiones"
+        id: lugar.id_lugar,
+        nombre: lugar.nombre,
+        localidad: lugar.localidad,
+        provincia: lugar.provincia
       };
 
       const lugaresActualizados = [
@@ -209,6 +287,7 @@ function DetalleLugar() {
     }
   };
 
+  // PUBLICAR RESEÑA
   const publicarResena = async () => {
     setMensajeResena("");
     setErrorResena(false);
@@ -253,23 +332,247 @@ function DetalleLugar() {
       setModalReseña(false);
 
       setMensajeResena("Reseña publicada correctamente.");
+
       setTimeout(() => {
         setMensajeResena("");
       }, 3000);
-      setErrorResena(false);
 
+      setErrorResena(false);
     } catch (error) {
       setMensajeResena(error.message);
       setErrorResena(true);
-
     } finally {
       setPublicandoResena(false);
     }
   };
 
+  // ESTADOS DE CARGA Y ERROR
+  if (cargandoLugar) {
+    return (
+      <div className="min-h-[75vh] bg-[#F7F9F8] -mx-4 -mt-4 flex items-center justify-center">
+        <p className="text-[#34675C] font-medium">
+          Cargando destino...
+        </p>
+      </div>
+    );
+  }
+
+  if (errorLugar || !lugar) {
+    return (
+      <div className="min-h-[75vh] bg-[#F7F9F8] -mx-4 -mt-4 p-8 text-center">
+        <p className="text-red-600">
+          {errorLugar || "No se encontró el destino."}
+        </p>
+
+        <button
+          onClick={() => navigate(-1)}
+          className="mt-5 px-5 py-3 rounded-xl bg-[#34675C] text-white font-semibold"
+        >
+          Volver
+        </button>
+      </div>
+    );
+  }
+
+  // VISTA PROVINCIA Y LOCALIDAD
+  if (tipo === "provincia" || tipo === "localidad") {
+    const nombre = lugar.nombre;
+    const provincia = tipo === "localidad" ? lugar.provincia : lugar.nombre;
+
+    const latitud = Number(lugar.latitud);
+    const longitud = Number(lugar.longitud);
+
+    const tieneCoordenadas =
+      lugar.latitud !== null &&
+      lugar.latitud !== undefined &&
+      lugar.longitud !== null &&
+      lugar.longitud !== undefined &&
+      Number.isFinite(latitud) &&
+      Number.isFinite(longitud);
+
+    return (
+      <div className="min-h-[75vh] bg-[#F7F9F8] -mx-4 -mt-4 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto">
+
+          {/* VOLVER */}
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 mb-6 px-3.5 py-2 rounded-xl bg-white border border-[#7DA3A1]/30 text-[#324851] text-sm font-semibold hover:bg-[#34675C] hover:text-white shadow-sm transition group"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth="2.5"
+              stroke="currentColor"
+              className="w-4 h-4 transition-transform group-hover:-translate-x-1"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"
+              />
+            </svg>
+            Volver
+          </button>
+
+          {/* IMAGEN PRINCIPAL */}
+          <div className="relative h-72 sm:h-96 rounded-3xl overflow-hidden">
+            <img
+              src={cataratas}
+              alt={nombre}
+              className="w-full h-full object-cover"
+            />
+
+            <div className="absolute inset-0 bg-gradient-to-t from-[#263832]/80 via-transparent to-transparent" />
+
+            <div className="absolute bottom-0 left-0 p-6 sm:p-8">
+              <p className="text-white/90 text-sm font-medium mb-2">
+                {tipo === "provincia" ? "Argentina" : `${provincia}, Argentina`}
+              </p>
+
+              <h1 className="text-3xl sm:text-4xl font-bold text-white">
+                {nombre}
+              </h1>
+
+              <span className="inline-block mt-3 bg-white/20 text-white border border-white/40 px-4 py-1.5 rounded-full text-sm">
+                {tipo === "provincia" ? "Provincia" : "Localidad"}
+              </span>
+            </div>
+          </div>
+
+          {/* INFORMACIÓN PRINCIPAL */}
+          <div className="grid lg:grid-cols-3 gap-8 mt-10">
+
+            {/* DESCRIPCIÓN */}
+            <div className="lg:col-span-2">
+              <h2 className="text-2xl font-bold text-[#324851] mb-4">
+                Sobre este destino
+              </h2>
+
+              <p className="text-[#46565A] leading-relaxed">
+                {tipo === "provincia"
+                  ? `Explorá ${nombre}, Argentina. Desde ViajAR podés buscar localidades y lugares turísticos para conocer sus atractivos y organizar tus viajes.`
+                  : `${nombre} se encuentra en ${provincia}, Argentina. Desde ViajAR podés explorar lugares turísticos de la zona y consultar el clima para planificar tu visita.`}
+              </p>
+
+              <button
+                onClick={() => navigate("/home")}
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#86AC41] px-5 py-3 font-semibold text-white hover:bg-[#6F9635] transition"
+              >
+                Explorar destinos
+              </button>
+            </div>
+
+            {/* CLIMA */}
+            {tipo === "localidad" && (
+              <div className="bg-white rounded-2xl border border-[#7DA3A1] p-6 shadow-sm">
+                <p className="text-sm font-semibold uppercase tracking-widest text-[#34675C] mb-4">
+                  Consultar clima
+                </p>
+
+                <p className="text-[#46565A] leading-relaxed">
+                  Consultá el pronóstico meteorológico para planificar tu visita.
+                </p>
+
+                <button
+                  onClick={() =>
+                    navigate("/clima", {
+                      state: {
+                        lugar: nombre,
+                        localidad: `${nombre}, ${provincia}, Argentina`,
+                        latitud: lugar.latitud,
+                        longitud: lugar.longitud
+                      }
+                    })
+                  }
+                  className="mt-5 w-full rounded-xl bg-[#86AC41] px-4 py-3 font-semibold text-white hover:bg-[#6F9635] transition"
+                >
+                  Consultar clima
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* UBICACIÓN Y MAPA */}
+          <div className="mt-10">
+            <h2 className="text-2xl font-bold text-[#324851] mb-5">
+              Ubicación
+            </h2>
+
+            <div className="grid md:grid-cols-2 gap-6 items-stretch">
+
+              {/* INFORMACIÓN */}
+              <div className="bg-white rounded-2xl border border-[#7DA3A1] p-6">
+                <p className="text-sm font-semibold uppercase tracking-widest text-[#34675C] mb-3">
+                  ¿Dónde está?
+                </p>
+
+                <p className="text-lg font-medium text-[#324851]">
+                  {nombre}
+                </p>
+
+                <p className="text-[#46565A] mt-1">
+                  {tipo === "provincia"
+                    ? "Argentina"
+                    : `${provincia}, Argentina`}
+                </p>
+              </div>
+
+              {/* MAPA */}
+              {tieneCoordenadas ? (
+                <div className="h-64 rounded-2xl overflow-hidden border border-[#7DA3A3] shadow-sm">
+                  <MapContainer
+                    center={[latitud, longitud]}
+                    zoom={tipo === "provincia" ? 7 : 12}
+                    className="h-full w-full"
+                  >
+                    <TileLayer
+                      attribution="&copy; OpenStreetMap contributors"
+                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    />
+
+                    <Marker position={[latitud, longitud]}>
+                      <Popup>
+                        {nombre}
+                      </Popup>
+                    </Marker>
+                  </MapContainer>
+                </div>
+              ) : (
+                <div className="h-64 rounded-2xl border border-[#7DA3A1] bg-white flex items-center justify-center p-6 text-center">
+                  <p className="text-[#46565A]">
+                    Este destino no tiene coordenadas registradas.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+        </div>
+      </div>
+    );
+  }
+
+  // VISTA LUGAR TURÍSTICO
+  const nombreLugar = lugar.nombre;
+  const localidad = lugar.localidad;
+  const provincia = lugar.provincia;
+  const descripcion = lugar.descripcion;
+  const entorno = lugar.entorno;
+  const latitud = Number(lugar.latitud);
+  const longitud = Number(lugar.longitud);
+  const tieneCoordenadas =
+    lugar.latitud !== null &&
+    lugar.longitud !== null &&
+    Number.isFinite(latitud) &&
+    Number.isFinite(longitud);
+
   return (
     <div className="min-h-[75vh] bg-[#F7F9F8] -mx-4 -mt-4 px-4 py-6 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
+
+        {/* VOLVER */}
         <button
           onClick={() => navigate(-1)}
           className="inline-flex items-center gap-2 mb-6 px-3.5 py-2 rounded-xl bg-white border border-[#7DA3A1]/30 text-[#324851] text-sm font-semibold hover:bg-[#34675C] hover:text-white hover:border-[#34675C] shadow-sm hover:shadow transition-all duration-200 group"
@@ -283,13 +586,18 @@ function DetalleLugar() {
             stroke="currentColor"
             className="w-4 h-4 transition-transform group-hover:-translate-x-1"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"
+            />
           </svg>
           <span>Volver</span>
         </button>
 
-        {/* Imagen principal */}
+        {/* IMAGEN PRINCIPAL */}
         <div className="relative h-72 sm:h-96 rounded-3xl overflow-hidden">
+
           <button
             type="button"
             onClick={cambiarFavorito}
@@ -315,7 +623,7 @@ function DetalleLugar() {
 
           <img
             src={cataratas}
-            alt="Cataratas del Iguazú"
+            alt={nombreLugar}
             className="w-full h-full object-cover"
           />
 
@@ -323,42 +631,42 @@ function DetalleLugar() {
 
           <div className="absolute bottom-0 left-0 p-6 sm:p-8">
             <p className="text-white/90 text-sm font-medium mb-1">
-              Misiones, Argentina
+              {localidad}, {provincia}, Argentina
             </p>
 
             <h2 className="text-3xl sm:text-4xl font-bold text-white">
-              Cataratas del Iguazú
+              {nombreLugar}
             </h2>
 
-            <div className="flex items-center gap-2 mt-2">
-              <span className="text-[#86AC41] tracking-wide">
-                ★★★★★
-              </span>
+            {valoracion !== null && (
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-[#86AC41] tracking-wide">
+                  ★
+                </span>
 
-              <span className="text-white/90 text-sm">
-                4.9
-              </span>
-            </div>
+                <span className="text-white/90 text-sm">
+                  {valoracion}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Información principal */}
+        {/* INFORMACIÓN PRINCIPAL */}
         <div className="grid lg:grid-cols-3 gap-8 mt-10">
 
-          {/* Descripción */}
+          {/* DESCRIPCIÓN */}
           <div className="lg:col-span-2">
             <h2 className="text-2xl font-bold text-[#324851] mb-4">
               Sobre este lugar
             </h2>
 
             <p className="text-[#46565A] leading-relaxed">
-              Las Cataratas del Iguazú son uno de los principales atractivos
-              turísticos de Argentina. Se encuentran rodeadas de naturaleza y
-              ofrecen diferentes recorridos para conocer el paisaje y disfrutar
-              del entorno.
+              {descripcion || "Este lugar turístico no cuenta con una descripción registrada."}
             </p>
 
             <div className="mt-5 flex flex-wrap gap-3">
+
               <button
                 onClick={() => {
                   cargarViajes();
@@ -412,39 +720,26 @@ function DetalleLugar() {
             )}
           </div>
 
-          {/* Clima */}
+          {/* CLIMA */}
           <div className="bg-white rounded-2xl border border-[#7DA3A1] p-6 shadow-sm">
             <p className="text-sm font-semibold uppercase tracking-widest text-[#34675C] mb-4">
-              Clima actual
+              Consultar clima
             </p>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-4xl font-bold text-[#324851]">
-                  22 °C
-                </p>
-
-                <p className="text-[#46565A] mt-1">
-                  Parcialmente nublado
-                </p>
-              </div>
-
-              <div className="text-right text-sm text-[#46565A]">
-                <p>Humedad</p>
-                <p className="font-medium text-[#324851]">72%</p>
-
-                <p className="mt-2">Viento</p>
-                <p className="font-medium text-[#324851]">12 km/h</p>
-              </div>
-            </div>
+            <p className="text-[#46565A] leading-relaxed">
+              Consultá el pronóstico meteorológico para planificar tu visita.
+            </p>
 
             <button
               onClick={() =>
                 navigate("/clima", {
                   state: {
-                    lugar: "Cataratas del Iguazú",
-                    localidad: "Puerto Iguazú",
-                  },
+                    lugar: nombreLugar,
+                    localidad: localidad,
+                    id_lugar: lugar.id_lugar,
+                    latitud: lugar.latitud,
+                    longitud: lugar.longitud
+                  }
                 })
               }
               className="mt-5 w-full rounded-xl bg-[#86AC41] px-4 py-3 font-semibold text-white hover:bg-[#6F9635] transition"
@@ -454,18 +749,18 @@ function DetalleLugar() {
           </div>
         </div>
 
-        {/* Entorno */}
+        {/* ENTORNO */}
         <div className="mt-10">
           <p className="text-sm font-semibold uppercase tracking-widest text-[#34675C] mb-2">
             Entorno
           </p>
 
           <span className="inline-block bg-white border border-[#7DA3A1] text-[#34675C] px-4 py-2 rounded-full">
-            Al aire libre
+            {entorno || "No especificado"}
           </span>
         </div>
 
-        {/* Experiencias */}
+        {/* RESEÑAS */}
         <div className="mt-10">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
             <div>
@@ -486,46 +781,15 @@ function DetalleLugar() {
             </button>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            {/* Reseña 1 */}
-            <div className="bg-white rounded-2xl border border-[#7DA3A1] p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[#86AC41] font-semibold">
-                  ★★★★★
-                </p>
-
-                <p className="text-sm text-[#46565A]">
-                  Juan
-                </p>
-              </div>
-
-              <p className="text-[#46565A] leading-relaxed">
-                Un lugar increíble para conocer y disfrutar de la naturaleza.
-                La experiencia fue muy linda.
-              </p>
-            </div>
-
-            {/* Reseña 2 */}
-            <div className="bg-white rounded-2xl border border-[#7DA3A1] p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[#86AC41] font-semibold">
-                  ★★★★☆
-                </p>
-
-                <p className="text-sm text-[#46565A]">
-                  Ana
-                </p>
-              </div>
-
-              <p className="text-[#46565A] leading-relaxed">
-                Una experiencia muy linda y con muchos lugares para recorrer.
-                Sin dudas volvería a visitar este destino.
-              </p>
-            </div>
+          <div className="bg-white rounded-2xl border border-[#7DA3A1] p-6 shadow-sm">
+            <p className="text-[#46565A]">
+              Consultá las reseñas de la comunidad para conocer las experiencias
+              de otros viajeros.
+            </p>
           </div>
         </div>
 
-        {/* Ubicación */}
+        {/* UBICACIÓN */}
         <div className="mt-10">
           <h2 className="text-2xl font-bold text-[#324851] mb-5">
             Ubicación
@@ -538,36 +802,46 @@ function DetalleLugar() {
               </p>
 
               <p className="text-lg font-medium text-[#324851]">
-                Puerto Iguazú
+                {localidad || "Localidad no registrada"}
               </p>
 
               <p className="text-[#46565A] mt-1">
-                Misiones, Argentina
+                {provincia || "Provincia no registrada"}, Argentina
               </p>
 
-              <p className="text-[#46565A] mt-4 leading-relaxed">
-                Las Cataratas del Iguazú se encuentran en el Parque Nacional Iguazú.
-              </p>
+              {lugar.direccion && (
+                <p className="text-[#46565A] mt-4 leading-relaxed">
+                  {lugar.direccion}
+                </p>
+              )}
             </div>
 
-            <div className="h-64 rounded-2xl overflow-hidden border border-[#7DA3A1] shadow-sm">
-              <MapContainer
-                center={[-25.6953, -54.4367]}
-                zoom={14}
-                className="h-full w-full"
-              >
-                <TileLayer
-                  attribution='&copy; OpenStreetMap contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
+            {tieneCoordenadas ? (
+              <div className="h-64 rounded-2xl overflow-hidden border border-[#7DA3A1] shadow-sm">
+                <MapContainer
+                  center={[latitud, longitud]}
+                  zoom={14}
+                  className="h-full w-full"
+                >
+                  <TileLayer
+                    attribution="&copy; OpenStreetMap contributors"
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  />
 
-                <Marker position={[-25.6953, -54.4367]}>
-                  <Popup>
-                    Cataratas del Iguazú
-                  </Popup>
-                </Marker>
-              </MapContainer>
-            </div>
+                  <Marker position={[latitud, longitud]}>
+                    <Popup>
+                      {nombreLugar}
+                    </Popup>
+                  </Marker>
+                </MapContainer>
+              </div>
+            ) : (
+              <div className="h-64 rounded-2xl border border-[#7DA3A1] bg-white flex items-center justify-center p-6 text-center">
+                <p className="text-[#46565A]">
+                  Este lugar no tiene coordenadas registradas.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -611,7 +885,7 @@ function DetalleLugar() {
                             state: {
                               actividadPendiente: {
                                 diaIndex: index,
-                                descripcion: "Cataratas del Iguazú",
+                                descripcion: nombreLugar,
                                 categoria: "Excursión"
                               }
                             }
@@ -661,7 +935,10 @@ function DetalleLugar() {
               <div className="flex justify-end mt-5">
                 <button
                   type="button"
-                  onClick={() => setModalItinerario(false)}
+                  onClick={() => {
+                    setModalItinerario(false);
+                    setViajeSeleccionado(null);
+                  }}
                   className="px-4 py-2 text-slate-600"
                 >
                   Cancelar
@@ -673,14 +950,14 @@ function DetalleLugar() {
 
         {/* MODAL: ESCRIBIR RESEÑA */}
         {modalReseña && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
             <div className="bg-white rounded-2xl p-6 max-w-md w-full border border-slate-200 shadow-xl">
               <h3 className="text-xl font-bold text-[#324851] mb-1">
                 Escribir reseña
               </h3>
 
               <p className="text-sm text-[#46565A] mb-5">
-                Compartí tu experiencia en Cataratas del Iguazú.
+                Compartí tu experiencia en {nombreLugar}.
               </p>
 
               <div className="mb-5">
@@ -780,6 +1057,7 @@ function DetalleLugar() {
                   <h2 className="text-2xl font-semibold text-[#324851]">
                     Reseñas de viajeros
                   </h2>
+
                   <p className="text-sm text-[#46565A] mt-1">
                     Experiencias compartidas por otros viajeros
                   </p>
@@ -809,15 +1087,21 @@ function DetalleLugar() {
                   </p>
                 ) : (
                   <>
-                    <div className="bg-[#F7F9F8] rounded-2xl p-5">
-                      <p className="text-sm text-[#46565A]">
-                        Reseñas publicadas
-                      </p>
+                    {valoracion !== null && (
+                      <div className="bg-[#F7F9F8] rounded-2xl p-5">
+                        <p className="text-sm text-[#46565A]">
+                          Valoración promedio
+                        </p>
 
-                      <p className="text-3xl font-bold text-[#324851] mt-2">
-                        {paginacion?.totalResenas || 0}
-                      </p>
-                    </div>
+                        <p className="text-3xl font-bold text-[#324851] mt-2">
+                          {valoracion}
+                        </p>
+
+                        <p className="text-sm text-[#46565A] mt-1">
+                          {paginacion?.totalResenas || 0} reseñas
+                        </p>
+                      </div>
+                    )}
 
                     {resenas.map((resena) => (
                       <div
@@ -864,7 +1148,10 @@ function DetalleLugar() {
                     </span>
 
                     <button
-                      disabled={paginaActual === paginacion.totalPaginas || cargandoResenas}
+                      disabled={
+                        paginaActual === paginacion.totalPaginas ||
+                        cargandoResenas
+                      }
                       onClick={() => cargarResenas(paginaActual + 1)}
                       className="w-8 h-8 rounded-md bg-[#34675C] text-white text-lg font-semibold disabled:opacity-40"
                     >
@@ -883,7 +1170,6 @@ function DetalleLugar() {
                   Cerrar
                 </button>
               </div>
-
             </div>
           </div>
         )}

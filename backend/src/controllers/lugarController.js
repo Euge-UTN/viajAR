@@ -74,41 +74,139 @@ const obtenerLugarPorId = async (req, res) => {
     }
 };
 
-// BUSCAR LUGARES POR NOMBRE, LOCALIDAD O PROVINCIA
+// BUSCAR PROVINCIAS, LOCALIDADES Y LUGARES TURÍSTICOS
 const buscarLugares = async (req, res) => {
     try {
-        const { nombre, localidad, provincia, busqueda } = req.query;
+        const { busqueda } = req.query;
+
+        if (!busqueda || busqueda.trim().length < 4) {
+            return res.status(200).json([]);
+        }
+
+        const termino = `%${busqueda.trim()}%`;
 
         const resultado = await pool.query(`
-            SELECT
-                lt.id_lugar,
-                lt.nombre,
-                lt.descripcion,
-                lt.direccion,
-                lt.latitud,
-                lt.longitud,
-                l.nombre AS localidad,
-                p.nombre AS provincia,
-                e.nombre AS entorno
-            FROM lugar_turistico lt
-            INNER JOIN localidad l ON lt.id_localidad = l.id_localidad
-            INNER JOIN provincia p ON l.id_provincia = p.id_provincia
-            INNER JOIN entorno e ON lt.id_entorno = e.id_entorno
-            WHERE lt.activo = TRUE
-                AND (
-                    $1::VARCHAR IS NULL
-                    OR lt.nombre ILIKE '%' || $1 || '%'
-                    OR l.nombre ILIKE '%' || $1 || '%'
-                    OR p.nombre ILIKE '%' || $1 || '%'
-                )
-            ORDER BY lt.nombre;
-        `, [busqueda || null]);
+            SELECT *
+            FROM (
+                -- PROVINCIAS
+                SELECT
+                    'provincia' AS tipo,
+                    p.id_provincia AS id,
+                    p.nombre,
+                    NULL::VARCHAR AS localidad,
+                    p.nombre AS provincia,
+                    p.latitud,
+                    p.longitud
+                FROM provincia p
+                WHERE p.nombre ILIKE $1
+
+                UNION ALL
+
+                -- LOCALIDADES
+                SELECT
+                    'localidad' AS tipo,
+                    l.id_localidad AS id,
+                    l.nombre,
+                    l.nombre AS localidad,
+                    p.nombre AS provincia,
+                    l.latitud,
+                    l.longitud
+                FROM localidad l
+                INNER JOIN provincia p
+                    ON l.id_provincia = p.id_provincia
+                WHERE l.nombre ILIKE $1
+
+                UNION ALL
+
+                -- LUGARES TURÍSTICOS
+                SELECT
+                    'lugar_turistico' AS tipo,
+                    lt.id_lugar AS id,
+                    lt.nombre,
+                    l.nombre AS localidad,
+                    p.nombre AS provincia,
+                    lt.latitud,
+                    lt.longitud
+                FROM lugar_turistico lt
+                INNER JOIN localidad l
+                    ON lt.id_localidad = l.id_localidad
+                INNER JOIN provincia p
+                    ON l.id_provincia = p.id_provincia
+                WHERE lt.activo = TRUE
+                    AND lt.nombre ILIKE $1
+            ) AS resultados
+            ORDER BY tipo, nombre;
+        `, [termino]);
 
         res.status(200).json(resultado.rows);
 
     } catch (error) {
-        console.error('Error al buscar lugares:', error);
-        res.status(500).json({ mensaje: 'Error al buscar lugares turísticos' });
+        console.error('Error al buscar destinos:', error);
+        res.status(500).json({
+            mensaje: 'Error al buscar destinos'
+        });
+    }
+};
+
+// CONSULTAR UNA PROVINCIA POR ID
+const obtenerProvinciaPorId = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const resultado = await pool.query(`
+            SELECT id_provincia, nombre, latitud, longitud
+            FROM provincia
+            WHERE id_provincia = $1;
+        `, [id]);
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({
+                mensaje: 'Provincia no encontrada'
+            });
+        }
+
+        res.status(200).json(resultado.rows[0]);
+
+    } catch (error) {
+        console.error('Error al consultar provincia:', error);
+        res.status(500).json({
+            mensaje: 'Error al consultar la provincia'
+        });
+    }
+};
+
+// CONSULTAR UNA LOCALIDAD POR ID
+const obtenerLocalidadPorId = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const resultado = await pool.query(`
+            SELECT
+                l.id_localidad,
+                l.nombre,
+                l.latitud,
+                l.longitud,
+                p.id_provincia,
+                p.nombre AS provincia
+            FROM localidad l
+            INNER JOIN provincia p
+                ON l.id_provincia = p.id_provincia
+            WHERE l.id_localidad = $1;
+        `, [id]);
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({
+                mensaje: 'Localidad no encontrada'
+            });
+        }
+
+        res.status(200).json(resultado.rows[0]);
+
+    } catch (error) {
+        console.error('Error al consultar localidad:', error);
+        res.status(500).json({
+            mensaje: 'Error al consultar la localidad'
+        });
     }
 };
 
@@ -301,5 +399,7 @@ module.exports = {
     crearLugar,
     actualizarLugar,
     eliminarLugar,
-    consultarClima
+    consultarClima,
+    obtenerProvinciaPorId,
+    obtenerLocalidadPorId
 };

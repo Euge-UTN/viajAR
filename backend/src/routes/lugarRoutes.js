@@ -7,6 +7,8 @@ const {
     obtenerLugares,
     obtenerLugarPorId,
     buscarLugares,
+    obtenerProvinciaPorId,
+    obtenerLocalidadPorId,
     crearLugar,
     actualizarLugar,
     eliminarLugar,
@@ -16,6 +18,10 @@ const {
 router.get('/', obtenerLugares);
 
 router.get('/buscar', buscarLugares);
+
+router.get('/provincia/:id', obtenerProvinciaPorId);
+
+router.get('/localidad/:id', obtenerLocalidadPorId);
 
 router.get('/:id/clima', consultarClima);
 

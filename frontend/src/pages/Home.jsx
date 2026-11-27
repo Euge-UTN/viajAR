@@ -85,7 +85,13 @@ export default function Home() {
   }, [busqueda]);
 
   const seleccionarResultado = (resultado) => {
-    navigate(`/destino/${resultado.id_lugar}`);
+    if (resultado.tipo === "provincia") {
+      navigate(`/provincia/${resultado.id}`);
+    } else if (resultado.tipo === "localidad") {
+      navigate(`/localidad/${resultado.id}`);
+    } else if (resultado.tipo === "lugar_turistico") {
+      navigate(`/destino/${resultado.id}`);
+    }
   };
 
   return (
@@ -140,12 +146,16 @@ export default function Home() {
               ) : resultados.length > 0 ? (
                 resultados.map((resultado) => (
                   <button
-                    key={resultado.id_lugar}
+                    key={`${resultado.tipo}-${resultado.id}`}
                     onClick={() => seleccionarResultado(resultado)}
                     className="w-full text-left bg-[#F7F9F8] border border-[#7DA3A1] rounded-xl p-4 hover:bg-[#E6E6E6] transition"
                   >
                     <p className="text-sm font-semibold uppercase tracking-wide text-[#34675C]">
-                      Lugar turístico
+                      {resultado.tipo === "provincia"
+                        ? "Provincia"
+                        : resultado.tipo === "localidad"
+                        ? "Localidad"
+                        : "Lugar turístico"}
                     </p>
 
                     <h3 className="text-lg font-semibold text-[#324851] mt-1">
@@ -153,7 +163,11 @@ export default function Home() {
                     </h3>
 
                     <p className="text-sm text-[#46565A] mt-1">
-                      {resultado.localidad} · {resultado.provincia}
+                      {resultado.tipo === "provincia"
+                        ? "Argentina"
+                        : resultado.tipo === "localidad"
+                        ? resultado.provincia
+                        : `${resultado.localidad} · ${resultado.provincia}`}
                     </p>
                   </button>
                 ))
