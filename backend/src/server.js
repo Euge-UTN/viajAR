@@ -20,8 +20,23 @@ const medallaRoutes = require('./routes/medallaRoutes');
 
 const app = express();
 
+// CORS
+const origenesPermitidos = [
+    'http://localhost:5173',
+    process.env.FRONTEND_URL
+].filter(Boolean);
+
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || origenesPermitidos.includes(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(new Error('Origen no permitido por CORS'));
+    }
+}));
+
 // Middlewares
-app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 

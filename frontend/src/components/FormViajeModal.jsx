@@ -1,5 +1,6 @@
-
 import { useState, useEffect } from 'react';
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 export default function FormViajeModal({ isOpen, onClose, onSave, viajeEditar }) {
   const [formData, setFormData] = useState({
@@ -77,7 +78,7 @@ export default function FormViajeModal({ isOpen, onClose, onSave, viajeEditar })
         const token = localStorage.getItem('token');
 
         const respuesta = await fetch(
-          `http://localhost:3000/api/viajes/buscar-destinos?busqueda=${encodeURIComponent(busquedaDestino.trim())}`,
+          `${API_URL}/api/viajes/buscar-destinos?busqueda=${encodeURIComponent(busquedaDestino.trim())}`,
           {
             headers: {
               Authorization: `Bearer ${token}`

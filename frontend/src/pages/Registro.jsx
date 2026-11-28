@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 export default function Registro({ setUsuario }) {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
@@ -47,45 +49,45 @@ export default function Registro({ setUsuario }) {
     return Object.keys(nuevosErrores).length === 0;
   };
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  if (!validarFormulario()) {
-    return;
-  }
-
-  try {
-    const respuesta = await fetch('http://localhost:3000/api/auth/registro', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        nombre: nombre.trim(),
-        email: email.trim(),
-        password
-      })
-    });
-
-    const datos = await respuesta.json();
-
-    if (!respuesta.ok) {
-      throw new Error(datos.mensaje || 'No se pudo registrar el usuario.');
+    if (!validarFormulario()) {
+      return;
     }
 
-    // Informar que el registro fue exitoso
-    setErrores({
-      general: 'Cuenta creada correctamente. Ahora podés iniciar sesión.'
-    });
+    try {
+      const respuesta = await fetch(`${API_URL}/api/auth/registro`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          nombre: nombre.trim(),
+          email: email.trim(),
+          password
+        })
+      });
 
-    navigate('/login');
+      const datos = await respuesta.json();
 
-  } catch (error) {
-    setErrores({
-      general: error.message || 'No se pudo conectar con el servidor.'
-    });
-  }
-};
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || 'No se pudo registrar el usuario.');
+      }
+
+      // Informar que el registro fue exitoso
+      setErrores({
+        general: 'Cuenta creada correctamente. Ahora podés iniciar sesión.'
+      });
+
+      navigate('/login');
+
+    } catch (error) {
+      setErrores({
+        general: error.message || 'No se pudo conectar con el servidor.'
+      });
+    }
+  };
 
   const limpiarError = (campo) => {
     if (errores[campo]) {
@@ -115,9 +117,9 @@ const handleSubmit = async (e) => {
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             {errores.general && (
-            <p className="text-red-600 text-sm">
-              {errores.general}
-            </p>
+              <p className="text-red-600 text-sm">
+                {errores.general}
+              </p>
             )}
 
             <div>
@@ -223,7 +225,7 @@ const handleSubmit = async (e) => {
                     </svg>
                   ) : (
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="w-5 h-5">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12c1.074-4.65 5.234-8 10.064-8 4.83 0 8.99 3.35 10.064 8-1.074 4.65-5.234 8-10.064 8-4.83 0-8.99-3.35-10.064-8z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12c1.074-4.65 5.234-8 10.064-8 4.83 0 8.99 3.35 10.064 8-1.074 4.65-5.234 8.35-10.064 8-4.83 0-8.99-3.35-10.064-8z" />
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                   )}

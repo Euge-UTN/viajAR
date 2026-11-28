@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 function DetalleLugar() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -52,11 +54,11 @@ function DetalleLugar() {
         let url = "";
 
         if (tipo === "provincia") {
-          url = `http://localhost:3000/api/lugares/provincia/${id}`;
+          url = `${API_URL}/api/lugares/provincia/${id}`;
         } else if (tipo === "localidad") {
-          url = `http://localhost:3000/api/lugares/localidad/${id}`;
+          url = `${API_URL}/api/lugares/localidad/${id}`;
         } else {
-          url = `http://localhost:3000/api/lugares/${id}`;
+          url = `${API_URL}/api/lugares/${id}`;
         }
 
         const respuesta = await fetch(url);
@@ -107,7 +109,7 @@ function DetalleLugar() {
         const token = localStorage.getItem("token");
 
         const respuesta = await fetch(
-          "http://localhost:3000/api/favoritos",
+          `${API_URL}/api/favoritos`,
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -148,7 +150,7 @@ function DetalleLugar() {
         const token = localStorage.getItem("token");
 
         const respuesta = await fetch(
-          "http://localhost:3000/api/visitados",
+          `${API_URL}/api/visitados`,
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -186,7 +188,7 @@ function DetalleLugar() {
         const token = localStorage.getItem("token");
 
         const respuesta = await fetch(
-          "http://localhost:3000/api/resenas",
+          `${API_URL}/api/resenas`,
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -224,7 +226,7 @@ function DetalleLugar() {
       const token = localStorage.getItem("token");
 
       const respuesta = await fetch(
-        `http://localhost:3000/api/resenas/lugar/${id}?pagina=${pagina}`,
+        `${API_URL}/api/resenas/lugar/${id}?pagina=${pagina}`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -319,7 +321,7 @@ function DetalleLugar() {
       const token = localStorage.getItem("token");
 
       const respuesta = await fetch(
-        `http://localhost:3000/api/favoritos/${lugar.id_lugar}`,
+        `${API_URL}/api/favoritos/${lugar.id_lugar}`,
         {
           method: esFavorito ? "DELETE" : "POST",
           headers: {
@@ -378,7 +380,7 @@ function DetalleLugar() {
       });
 
       const respuesta = await fetch(
-        `http://localhost:3000/api/resenas/${id}`,
+        `${API_URL}/api/resenas/${id}`,
         {
           method: "POST",
           headers: {

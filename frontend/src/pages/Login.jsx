@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 export default function Login({ setUsuario }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,57 +16,57 @@ export default function Login({ setUsuario }) {
     return regex.test(correo);
   };
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  setError('');
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
 
-  if (!email.trim() || !password) {
-    setError('Por favor, completá todos los campos.');
-    return;
-  }
-
-  if (!validarEmail(email)) {
-    setError('Ingresá un correo electrónico válido.');
-    return;
-  }
-
-  try {
-    const respuesta = await fetch('http://localhost:3000/api/auth/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        email,
-        password
-      })
-    });
-
-    const datos = await respuesta.json();
-
-    if (!respuesta.ok) {
-      throw new Error(datos.mensaje || 'No se pudo iniciar sesión.');
+    if (!email.trim() || !password) {
+      setError('Por favor, completá todos los campos.');
+      return;
     }
 
-    // Guardar el token JWT
-    localStorage.setItem('token', datos.token);
-
-    // Guardar los datos del usuario
-    localStorage.setItem('usuario', JSON.stringify(datos.usuario));
-
-    // Actualizar el usuario en la aplicación
-    if (setUsuario) {
-      setUsuario(datos.usuario);
+    if (!validarEmail(email)) {
+      setError('Ingresá un correo electrónico válido.');
+      return;
     }
 
-    navigate('/');
+    try {
+      const respuesta = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email,
+          password
+        })
+      });
 
-  } catch (error) {
-    setError(
-      error.message || 'No se pudo conectar con el servidor.'
-    );
-  }
-};
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || 'No se pudo iniciar sesión.');
+      }
+
+      // Guardar el token JWT
+      localStorage.setItem('token', datos.token);
+
+      // Guardar los datos del usuario
+      localStorage.setItem('usuario', JSON.stringify(datos.usuario));
+
+      // Actualizar el usuario en la aplicación
+      if (setUsuario) {
+        setUsuario(datos.usuario);
+      }
+
+      navigate('/');
+
+    } catch (error) {
+      setError(
+        error.message || 'No se pudo conectar con el servidor.'
+      );
+    }
+  };
 
   return (
     <div className="min-h-[75vh] flex items-center justify-center bg-[#F7F9F8] px-4 py-10">

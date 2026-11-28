@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FormViajeModal from '../components/FormViajeModal';
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 export default function MisViajes() {
   const navigate = useNavigate();
 
@@ -20,7 +22,7 @@ export default function MisViajes() {
     try {
       const token = localStorage.getItem('token');
 
-      const respuesta = await fetch('http://localhost:3000/api/viajes', {
+      const respuesta = await fetch(`${API_URL}/api/viajes`, {
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -73,7 +75,7 @@ export default function MisViajes() {
     try {
       const token = localStorage.getItem('token');
 
-      const respuesta = await fetch(`http://localhost:3000/api/viajes/${id}`, {
+      const respuesta = await fetch(`${API_URL}/api/viajes/${id}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`
@@ -118,7 +120,7 @@ export default function MisViajes() {
       };
 
       const respuesta = await fetch(
-        `http://localhost:3000/api/viajes/${viajeAFinalizar.id}`,
+        `${API_URL}/api/viajes/${viajeAFinalizar.id}`,
         {
           method: 'PUT',
           headers: {
@@ -201,8 +203,8 @@ export default function MisViajes() {
     };
 
     const url = viajeAEditar
-      ? `http://localhost:3000/api/viajes/${viajeAEditar.id}`
-      : 'http://localhost:3000/api/viajes';
+    ? `${API_URL}/api/viajes/${viajeAEditar.id}`
+    : `${API_URL}/api/viajes`;
 
     const respuesta = await fetch(url, {
       method: viajeAEditar ? 'PUT' : 'POST',
@@ -220,7 +222,7 @@ export default function MisViajes() {
     }
 
     // Actualizar la lista consultando nuevamente el backend
-    const respuestaViajes = await fetch('http://localhost:3000/api/viajes', {
+    const respuestaViajes = await fetch(`${API_URL}/api/viajes`, {
       headers: {
         Authorization: `Bearer ${token}`
       }

@@ -4,6 +4,8 @@ import glaciar from "../assets/glaciar.jpg";
 import bariloche from "../assets/bariloche.jpg";
 import quebrada from "../assets/quebrada.jpg";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 const destinosDestacados = [
   {
     nombre: "Glaciar Perito Moreno",
@@ -45,7 +47,7 @@ export default function Home() {
         const token = localStorage.getItem("token");
 
         const respuesta = await fetch(
-          "http://localhost:3000/api/lugares",
+          `${API_URL}/api/lugares`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -102,7 +104,7 @@ export default function Home() {
         const token = localStorage.getItem("token");
 
         const respuesta = await fetch(
-          `http://localhost:3000/api/lugares/buscar?busqueda=${encodeURIComponent(busqueda.trim())}`,
+          `${API_URL}/api/lugares/buscar?busqueda=${encodeURIComponent(busqueda.trim())}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

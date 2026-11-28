@@ -7,6 +7,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
     "migrar": "node scripts/migrar.js"
   },
   "keywords": [],

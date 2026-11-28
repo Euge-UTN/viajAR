@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 export default function Navbar({ usuario, setUsuario }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const navigate = useNavigate();
@@ -12,7 +14,7 @@ const handleCerrarSesion = async () => {
 
   try {
     if (token) {
-      await fetch('http://localhost:3000/api/auth/logout', {
+      await fetch(`${API_URL}/api/auth/logout`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
