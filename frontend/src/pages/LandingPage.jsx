@@ -9,21 +9,21 @@ export default function LandingPage() {
 
   const destinosDestacados = [
     {
-      id: 1,
+      id: 131,
       titulo: 'Cataratas del Iguazú',
       ubicacion: 'Misiones',
       imagen: iguazuImg,
       descripcion: 'Una de las siete maravillas naturales del mundo, rodeada de selva e imponentes saltos de agua.'
     },
     {
-      id: 2,
+      id: 130,
       titulo: 'Glaciar Perito Moreno',
       ubicacion: 'Santa Cruz',
       imagen: peritoImg,
       descripcion: 'Siente el rugido de los desprendimientos de hielo en pleno corazón de la Patagonia.'
     },
     {
-      id: 3,
+      id: 132,
       titulo: 'Quebrada de Humahuaca',
       ubicacion: 'Jujuy',
       imagen: jujuyImg,
