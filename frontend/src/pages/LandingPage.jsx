@@ -37,8 +37,8 @@ export default function LandingPage() {
       descripcion: 'Organizá tus rutas de viaje adaptadas a tus tiempos, presupuesto y destinos preferidos.'
     },
     {
-      titulo: 'Información en tiempo real',
-      descripcion: 'Consultá el clima, recomendaciones locales y estado de atracciones al instante.'
+      titulo: 'Información del clima',
+      descripcion: 'Consultá las condiciones climáticas y el pronóstico para conocer el clima de tu destino.'
     },
     {
       titulo: 'Comunidad viajera',
