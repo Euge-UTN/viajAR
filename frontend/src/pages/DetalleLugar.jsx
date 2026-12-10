@@ -2,6 +2,20 @@ import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
+
+const iconoMarcador = new L.Icon({
+  iconUrl: markerIcon,
+  iconRetinaUrl: markerIcon2x,
+  shadowUrl: markerShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
@@ -615,7 +629,7 @@ function DetalleLugar() {
                       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     />
 
-                    <Marker position={[latitud, longitud]}>
+                    <Marker position={[latitud, longitud]} icon={iconoMarcador}>
                       <Popup>
                         {nombre}
                       </Popup>
@@ -916,7 +930,7 @@ function DetalleLugar() {
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
 
-                  <Marker position={[latitud, longitud]}>
+                  <Marker position={[latitud, longitud]} icon={iconoMarcador}>
                     <Popup>
                       {nombreLugar}
                     </Popup>
@@ -1038,7 +1052,7 @@ function DetalleLugar() {
 
         {/* MODAL: ESCRIBIR RESEÑA */}
         {modalReseña && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
             <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[85vh] overflow-y-auto border border-slate-200 shadow-xl">
               <h3 className="text-xl font-bold text-[#324851] mb-1">
                 Escribir reseña
